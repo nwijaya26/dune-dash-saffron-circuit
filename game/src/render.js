@@ -574,6 +574,14 @@ function drawCamel(ctx, camel, time) {
   ctx.stroke();
   ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2);
   ctx.fillStyle = '#ffd23f'; ctx.fill();
+  for (const side of [-1, 1]) {
+    roundRect(ctx, -16, side > 0 ? 13 : -27, 32, 14, 6);
+    ctx.fillStyle = sackCols[(camel.i + 2) % sackCols.length];
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(80,45,15,0.55)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
   // Neck + head reaching forward
   ctx.strokeStyle = '#c98d4e';
   ctx.lineWidth = 13;
@@ -582,13 +590,13 @@ function drawCamel(ctx, camel, time) {
   ctx.quadraticCurveTo(50, -4, 58, -2 + bob * 0.5);
   ctx.stroke();
   ctx.beginPath();
-  ctx.ellipse(63, -2 + bob * 0.5, 11, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(64, -2 + bob * 0.5, 14, 8.5, 0, 0, Math.PI * 2);
   ctx.fillStyle = '#d29a58';
   ctx.fill();
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = 'rgba(80,45,15,0.6)';
   ctx.stroke();
-  ctx.beginPath(); ctx.arc(66, -5 + bob * 0.5, 2.4, 0, Math.PI * 2);
+  ctx.beginPath(); ctx.arc(67, -6 + bob * 0.5, 2.8, 0, Math.PI * 2);
   ctx.fillStyle = '#2a1a08'; ctx.fill();
   // Tail
   ctx.strokeStyle = '#a8763e';

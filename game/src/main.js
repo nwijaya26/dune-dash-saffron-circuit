@@ -391,7 +391,7 @@ function stageShot(kind) {
     // Final cup standings over the Lantern Night finish straight.
     race.mode = 'cup';
     race.cupIndex = 5;
-    loadCircuit(3);
+    loadCircuit(5);
   } else {
     race.mode = 'single';
     loadCircuit(0);
@@ -417,11 +417,11 @@ function stageShot(kind) {
     // Cover: player drafting the camel caravan at full boost, pack behind.
     race.state = 'race';
     race.time = 34.6;
-    race.caravan.s = 268;
-    place(player, 206, 34, 438, 2);          // in the wake, behind the tail
+    race.caravan.s = 255;
+    place(player, 193, 34, 438, 2);          // in the wake, behind the tail
     player.boost = 0.9; player.caravanDraft = true;
     player.item = 'chili'; player.coins = 6; player.bestLap = 16.9;
-    const spots = [[196, -40], [188, 8], [180, -62], [172, 30], [162, -24], [152, 48], [142, -48]];
+    const spots = [[183, -40], [175, 8], [167, -62], [159, 30], [149, -24], [139, 48], [129, -48]];
     race.karts.slice(1).forEach((kart, i) => place(kart, spots[i][0], spots[i][1], 338, 2));
     race.karts[1].item = 'lantern';
     race.karts[3].carpet = 2.5;
@@ -441,7 +441,7 @@ function stageShot(kind) {
     race.caravan.s = 120;
     race.cupPoints = [68, 61, 55, 47, 39, 31, 24, 18];
     race.cupRacePoints = [15, 12, 10, 8, 6, 4, 2, 1];
-    race.feed = ['🏁 Cup decided on Lantern Night!'];
+    race.feed = ['🏁 Cup decided at Medina Rooftops!'];
   }
   updatePlaces();
   race.camera.x = player.x;
