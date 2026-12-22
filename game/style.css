@@ -1,0 +1,24 @@
+/* Dune Dash page shell: desert backdrop, centred 16:9 stage. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; min-height: 100%; }
+body {
+  background: radial-gradient(1200px 700px at 50% 18%, #7a3b16 0%, #4a2210 55%, #2b1408 100%);
+  font-family: "Trebuchet MS", Verdana, system-ui, sans-serif;
+  display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; overflow: hidden;
+}
+#stage { width: min(1280px, 100vw); }
+#game {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9;
+  border-radius: 14px; box-shadow: 0 24px 70px rgba(0,0,0,.55), 0 0 0 3px #f2a541;
+  background: #e8b96a; cursor: pointer;
+}
+@media (max-height: 760px) {
+  body { align-items: flex-start; }
+  #hint { display: none; }
+  #game { border-radius: 0; box-shadow: none; }
+}
+#hint {
+  color: #ffd9a0; text-align: center; font-size: 14px; letter-spacing: .04em;
+  padding: 10px 6px 2px; text-shadow: 0 1px 2px rgba(0,0,0,.6);
+}
