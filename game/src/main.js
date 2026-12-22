@@ -2,19 +2,24 @@
 // keyboard + mouse input, pickups, particles, camera, and staged screenshot
 // scenes (?shot=grid|race|item|finish) rendered by the game's own code.
 
-import { LAPS, N, WORLD, makeItemBoxes, makeCoins, makeBoostPads, makeScenery, pointAt } from './track.js';
+import {
+  CIRCUIT, CIRCUITS, LAPS, N, WORLD, makeItemBoxes, makeCoins, makeBoostPads,
+  makeScenery, pointAt, setCircuit,
+} from './track.js';
+import { makeCaravan, stepCaravan } from './caravan.js';
 import { makeKart, driveKart, aiInput, collideKarts, stepHazards } from './karts.js';
 import { rollItem, useItem } from './items.js';
 import { SoundBank } from './audio.js';
 import {
-  VIEW, paintWorld, drawKart, drawPickups, drawHud,
+  VIEW, paintWorld, drawKart, drawPickups, drawHud, drawCaravan,
   drawMenu, drawCountdown, drawResults, drawPause, ordinal, outlined,
+  menuCardRect, CUP_BUTTON,
 } from './render.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const sound = new SoundBank();
-const worldCanvas = paintWorld(makeScenery());
+let worldCanvas = paintWorld(makeScenery());
 
 const DIFFICULTIES = [
   { name: 'Cruise', pace: 0.94 },
@@ -24,6 +29,12 @@ const DIFFICULTIES = [
 
 const race = {
   state: 'menu',           // menu | countdown | race | results
+  mode: 'single',          // single | cup (6 races, cumulative points)
+  cupIndex: 0,
+  cupPoints: [0, 0, 0, 0, 0, 0, 0, 0],
+  cupRacePoints: [0, 0, 0, 0, 0, 0, 0, 0],
+  cupAwarded: false,
+  caravan: makeCaravan(),
   paused: false,
   time: 0,
   countdown: 0,
@@ -58,6 +69,14 @@ const race = {
   },
   onFinish(kart) {
     if (kart.isPlayer) {
+      if (this.mode === 'cup' && !this.cupAwarded) {
+        this.cupAwarded = true;
+        const pts = [15, 12, 10, 8, 6, 4, 2, 1];
+        for (const k of this.karts) {
+          this.cupRacePoints[k.index] = pts[k.place - 1] || 0;
+          this.cupPoints[k.index] += this.cupRacePoints[k.index];
+        }
+      }
       this.state = 'results';
       sound.fanfare();
       burst(kart.x, kart.y, 90, ['#ffd23f', '#f2542d', '#1d9e8f', '#fff7e0']);
@@ -67,8 +86,42 @@ const race = {
   },
 };
 
+function loadCircuit(index) {
+  setCircuit(index);
+  worldCanvas = paintWorld(makeScenery());
+}
+
+function startSingle(index) {
+  race.mode = 'single';
+  loadCircuit(index);
+  resetRace();
+}
+
+function startCup() {
+  race.mode = 'cup';
+  race.cupIndex = 0;
+  race.cupPoints = [0, 0, 0, 0, 0, 0, 0, 0];
+  loadCircuit(0);
+  resetRace();
+}
+
+function advanceFromResults() {
+  if (race.mode === 'cup' && race.cupIndex < CIRCUITS.length - 1) {
+    race.cupIndex++;
+    loadCircuit(race.cupIndex);
+    resetRace();
+  } else if (race.mode === 'cup') {
+    race.mode = 'single';
+    race.state = 'menu';
+  } else {
+    resetRace();
+  }
+}
+
 function resetRace() {
   race.time = 0;
+  race.cupAwarded = false;
+  race.caravan = makeCaravan();
   race.countdown = 3.6;
   race.state = 'countdown';
   race.paused = false;
@@ -122,8 +175,11 @@ window.addEventListener('keydown', (e) => {
   if (key === 'p' && race.state === 'race') race.paused = !race.paused;
   if (key === 'r' && race.state !== 'menu') resetRace();
   if (race.state === 'menu') {
-    if (key === '1' || key === '2' || key === '3') setDifficulty(Number(key) - 1);
-    if (key === 'enter' || key === ' ') resetRace();
+    if (key >= '1' && key <= '6') startSingle(Number(key) - 1);
+    if (key === 'c' || key === 'enter' || key === ' ') startCup();
+    if (key === 'd') setDifficulty((race.difficultyIndex + 1) % DIFFICULTIES.length);
+  } else if (race.state === 'results' && (key === 'enter' || key === ' ')) {
+    advanceFromResults();
   }
   if ((key === 'e' || key === 'f') && race.state === 'race' && !race.paused) {
     if (useItem(race, race.karts[0])) sound.boost();
@@ -143,13 +199,18 @@ canvas.addEventListener('pointerdown', (e) => {
   const p = canvasPoint(e);
   mouse.down = true; mouse.x = p.x; mouse.y = p.y;
   if (race.state === 'menu') {
-    for (let i = 0; i < 3; i++) {
-      const bx = VIEW.w / 2 - 330 + i * 228;
-      if (p.x > bx && p.x < bx + 204 && p.y > 504 && p.y < 562) setDifficulty(i);
+    for (let i = 0; i < CIRCUITS.length; i++) {
+      const r = menuCardRect(i);
+      if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) { startSingle(i); return; }
     }
-    if (p.x > VIEW.w / 2 - 210 && p.x < VIEW.w / 2 + 210 && p.y > 590 && p.y < 662) resetRace();
+    if (p.x > CUP_BUTTON.x && p.x < CUP_BUTTON.x + CUP_BUTTON.w &&
+        p.y > CUP_BUTTON.y && p.y < CUP_BUTTON.y + CUP_BUTTON.h) { startCup(); return; }
+    for (let i = 0; i < 3; i++) {
+      const bx = VIEW.w / 2 + 116 + i * 138;
+      if (p.x > bx && p.x < bx + 128 && p.y > 584 && p.y < 630) setDifficulty(i);
+    }
   } else if (race.state === 'results') {
-    resetRace();
+    advanceFromResults();
   }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -215,6 +276,7 @@ function stepRace(dt) {
     }
   }
   collideKarts(race, dt);
+  stepCaravan(race, dt);
   stepHazards(race, dt);
   stepPickups(dt);
   updatePlaces();
@@ -284,7 +346,7 @@ function draw(now) {
   race.camera.x = Math.max(halfW - 60, Math.min(WORLD.w - halfW + 60, race.camera.x));
   race.camera.y = Math.max(halfH - 60, Math.min(WORLD.h - halfH + 60, race.camera.y));
 
-  ctx.fillStyle = '#e8b96a';
+  ctx.fillStyle = CIRCUIT.ground[1];
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
   ctx.save();
   ctx.translate(VIEW.w / 2, VIEW.h / 2);
@@ -292,6 +354,7 @@ function draw(now) {
   ctx.translate(-race.camera.x, -race.camera.y);
   ctx.drawImage(worldCanvas, 0, 0);
   drawPickups(ctx, race, now / 1000);
+  drawCaravan(ctx, race, now / 1000);
   for (const p of race.particles) {
     ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
     ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
@@ -314,9 +377,28 @@ function draw(now) {
 
 // ---------- staged screenshot scenes (the game's own renderer) ----------
 function stageShot(kind) {
+  if (kind === 'race') kind = 'cover';
+  if (kind === 'finish' || kind === 'item') kind = 'cup';
+  if (kind === 'tracks') {
+    loadCircuit(0);
+    resetRace();
+    race.state = 'menu';
+    race.camera.x = WORLD.w / 2;
+    race.camera.y = WORLD.h / 2;
+    return;
+  }
+  if (kind === 'cup') {
+    // Final cup standings over the Lantern Night finish straight.
+    race.mode = 'cup';
+    race.cupIndex = 5;
+    loadCircuit(3);
+  } else {
+    race.mode = 'single';
+    loadCircuit(0);
+  }
   resetRace();
   const player = race.karts[0];
-  const place = (kart, s, lat, speed, lap, progressExtra = 0) => {
+  const place = (kart, s, lat, speed, lap) => {
     const p = pointAt(s, lat);
     kart.x = p.x; kart.y = p.y; kart.angle = p.angle;
     kart.vx = Math.cos(p.angle) * speed;
@@ -324,57 +406,46 @@ function stageShot(kind) {
     kart.speed = speed;
     kart.sample = ((Math.floor(s) % N) + N) % N;
     kart.lap = lap;
-    kart.progress = (lap - 1) * N + s + progressExtra;
+    kart.progress = (lap - 1) * N + s;
     kart.lapStart = 0;
   };
   if (kind === 'grid') {
     race.state = 'countdown';
     race.countdown = 2.4;
     race.time = 0;
-  } else if (kind === 'race') {
-    // Cover: mid-pack drift fight on lap 2, boost flames, item boxes ahead.
+  } else if (kind === 'cover') {
+    // Cover: player drafting the camel caravan at full boost, pack behind.
     race.state = 'race';
     race.time = 34.6;
-    place(player, 214, -18, 392, 2);
-    player.boost = 0.9; player.driftCharge = 1.7; player.item = 'chili'; player.coins = 6;
-    player.bestLap = 16.9;
-    const spots = [[238, 30], [228, -52], [202, 44], [190, -30], [178, 18], [164, -46], [150, 36]];
+    race.caravan.s = 268;
+    place(player, 206, 34, 438, 2);          // in the wake, behind the tail
+    player.boost = 0.9; player.caravanDraft = true;
+    player.item = 'chili'; player.coins = 6; player.bestLap = 16.9;
+    const spots = [[196, -40], [188, 8], [180, -62], [172, 30], [162, -24], [152, 48], [142, -48]];
     race.karts.slice(1).forEach((kart, i) => place(kart, spots[i][0], spots[i][1], 338, 2));
-    race.karts[3].boost = 0.8;
-    race.feed = ['🔥 Orange drift boost!'];
-  } else if (kind === 'item') {
-    // Item row: player holds a Scarab Rocket, rival spins on oil, shield up.
-    race.state = 'race';
-    race.time = 48.3;
-    place(player, 432, 6, 330, 2);
-    player.item = 'scarab'; player.coins = 9; player.bestLap = 16.4;
-    const spots = [[470, -34], [458, 40], [446, -58], [416, 52], [402, -20], [388, 30], [374, -44]];
-    race.karts.slice(1).forEach((kart, i) => place(kart, spots[i][0], spots[i][1], 320, 2));
-    race.karts[1].spin = 0.9;
-    race.karts[2].shield = 6;
-    const oilAt = pointAt(464, -30);
-    race.slicks.push({ x: oilAt.x, y: oilAt.y, r: 30, life: 20, owner: race.karts[4] });
-    const rocketAt = pointAt(452, 2);
-    race.rockets.push({
-      x: rocketAt.x, y: rocketAt.y, vx: 600, vy: 0,
-      angle: rocketAt.angle, owner: player, life: 3,
-    });
-    race.feed = ['🪲 Scarab away!', '🛢 Oil slick! Mira spins!'];
-  } else if (kind === 'finish') {
-    // Crossing the line first on the final lap, results about to show.
-    race.state = 'race';
+    race.karts[1].item = 'lantern';
+    race.karts[3].carpet = 2.5;
+    race.feed = ['🐪 CARAVAN DRAFT — hold the lane!'];
+  } else if (kind === 'cup') {
+    race.state = 'results';
     race.time = 52.7;
-    place(player, N - 4, -12, 405, 3);
+    place(player, N - 6, -12, 405, 3);
     player.boost = 1.0; player.coins = 12; player.bestLap = 16.1;
-    const spots = [[N - 40, 34], [N - 62, -44], [N - 84, 20], [N - 106, -26], [N - 128, 44], [N - 150, -38], [N - 172, 12]];
-    race.karts.slice(1).forEach((kart, i) => place(kart, spots[i][0], spots[i][1], 338, 3));
-    race.feed = ['🏁 Final lap — you lead!'];
-    race.banner = '🏁 FINISH — 1st!';
+    player.finished = true; player.finishTime = 52.7;
+    const spots = [[N - 44, 34], [N - 66, -44], [N - 88, 20], [N - 110, -26], [N - 132, 44], [N - 154, -38], [N - 176, 12]];
+    race.karts.slice(1).forEach((kart, i) => {
+      place(kart, spots[i][0], spots[i][1], 338, 3);
+      kart.finished = true;
+      kart.finishTime = 54.1 + i * 1.3;
+    });
+    race.caravan.s = 120;
+    race.cupPoints = [68, 61, 55, 47, 39, 31, 24, 18];
+    race.cupRacePoints = [15, 12, 10, 8, 6, 4, 2, 1];
+    race.feed = ['🏁 Cup decided on Lantern Night!'];
   }
   updatePlaces();
   race.camera.x = player.x;
   race.camera.y = player.y;
-  // Settle particles so smoke/confetti reads in the still.
   for (let i = 0; i < 26; i++) {
     race.particles.push({
       x: player.x - Math.cos(player.angle) * (30 + i * 4) + (Math.random() - 0.5) * 26,
