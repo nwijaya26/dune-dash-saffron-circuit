@@ -3,6 +3,7 @@
 
 import { CENTRE, N, TRACK_HALF, SHORTCUT, pointAt, nearestSample, shortcutDistance } from './track.js';
 import { hitKart } from './items.js';
+import { caravanAiLat } from './caravan.js';
 
 export const RACERS = [
   { name: 'You',   colour: '#f2542d', trim: '#ffd23f', skill: 1.0 },
@@ -26,6 +27,7 @@ export function makeKart(index, gridSlot) {
     x: p.x, y: p.y, angle: p.angle, vx: 0, vy: 0, speed: 0,
     sample: ((s % N) + N) % N, progress: s - N, lap: 1, place: gridSlot + 1,
     item: null, roulette: 0, boost: 0, shield: 0, magnet: 0,
+    slow: 0, carpet: 0, caravanDraft: false, draftAnnounced: false, camelCooldown: 0,
     spin: 0, spinDir: 1, drift: 0, driftDir: 0, driftCharge: 0,
     coins: 0, finished: false, finishTime: 0, bestLap: 0, lapStart: 0,
     aiLat: (index % 3 - 1) * 34, aiWobble: index * 1.7, aiItemTimer: 3 + index,
@@ -70,7 +72,8 @@ export function driveKart(race, kart, input, dt) {
       kart.angle += input.steer * 2.75 * dt * grip * (forward < 0 ? -1 : 1);
     }
 
-    const topSpeed = kart.boost > 0 ? 465 : 338;
+    let topSpeed = kart.boost > 0 ? 465 : 338;
+    if (kart.slow > 0) topSpeed = Math.min(topSpeed, 175);   // lantern-dazzled
     if (input.throttle) {
       const accel = kart.boost > 0 ? 445 : 305;
       kart.vx += fx * accel * dt; kart.vy += fy * accel * dt;
@@ -87,10 +90,11 @@ export function driveKart(race, kart, input, dt) {
     const latKeep = Math.pow(kart.drift ? 0.55 : 0.0001, dt);
     kart.vx = fx * f2 + latX * latKeep;
     kart.vy = fy * f2 + latY * latKeep;
-    const drag = kart.offroad && kart.boost <= 0 ? 1.55 : 0.28;
+    const hovering = kart.carpet > 0;    // magic carpet ignores the sand
+    const drag = kart.offroad && kart.boost <= 0 && !hovering ? 1.55 : 0.28;
     kart.vx *= Math.pow(1 - drag * 0.32, dt * 3);
     kart.vy *= Math.pow(1 - drag * 0.32, dt * 3);
-    if (kart.offroad && forward > 182 && kart.boost <= 0) {
+    if (kart.offroad && forward > 182 && kart.boost <= 0 && !hovering) {
       kart.vx -= fx * (forward - 182) * 2.4 * dt;
       kart.vy -= fy * (forward - 182) * 2.4 * dt;
     }
@@ -101,6 +105,8 @@ export function driveKart(race, kart, input, dt) {
   kart.boost = Math.max(0, kart.boost - dt);
   kart.shield = Math.max(0, kart.shield - dt);
   kart.magnet = Math.max(0, kart.magnet - dt);
+  kart.slow = Math.max(0, (kart.slow || 0) - dt);
+  kart.carpet = Math.max(0, (kart.carpet || 0) - dt);
   kart.smoke = Math.max(0, kart.smoke - dt * 2.4);
 
   updateProgress(race, kart, dt);
@@ -142,7 +148,9 @@ function updateProgress(race, kart, dt) {
 export function aiInput(race, kart, dt) {
   const lookAhead = 26 + Math.abs(kart.speed) * 0.055;
   kart.aiWobble += dt * 0.35;
-  const lat = kart.aiLat + Math.sin(kart.aiWobble) * 26;
+  let lat = kart.aiLat + Math.sin(kart.aiWobble) * 26;
+  const caravanLat = caravanAiLat(race, kart);   // draft the caravan, then pass
+  if (caravanLat !== null) lat = caravanLat;
   const target = pointAt(kart.sample + lookAhead, clamp(lat, -62, 62));
   let tx = target.x, ty = target.y;
   for (const slick of race.slicks) {

@@ -1,15 +1,90 @@
-// track.js — the Saffron Circuit: a closed spline through a desert market,
-// its racing line, item-box rows, coin lines, boost pads and a plank shortcut.
+// track.js — six desert circuits, one shared spline engine. Each circuit has
+// its own shape, palette, scenery mix and plank shortcut; setCircuit() swaps
+// the live centreline that physics, AI and rendering all read.
 
 export const WORLD = { w: 2700, h: 2000 };
 export const TRACK_HALF = 96;          // half the road width, world px
 export const LAPS = 3;
 
-// Control points of the loop, clockwise from the start straight (bottom).
-const CONTROL = [
-  [760, 1640], [1240, 1700], [1760, 1640], [2180, 1420], [2320, 1060],
-  [2140, 720], [1760, 560], [1500, 760], [1240, 560], [920, 420],
-  [560, 520], [380, 860], [470, 1240], [560, 1520],
+// Control points are clockwise from the start straight (bottom). `start` is
+// the anchor sample 0 rotates to; `cut` is the shortcut chord (two shoulders
+// the plank bridge joins, skipping the loop between them).
+export const CIRCUITS = [
+  {
+    id: 'saffron', name: 'Saffron Market', tag: 'spice stalls & hairpin',
+    control: [
+      [760, 1640], [1240, 1700], [1760, 1640], [2180, 1420], [2320, 1060],
+      [2140, 720], [1760, 560], [1500, 760], [1240, 560], [920, 420],
+      [560, 520], [380, 860], [470, 1240], [560, 1520],
+    ],
+    start: [1250, 1690], cut: [[1730, 585], [1270, 585]],
+    ground: ['#f0c078', '#e8b96a', '#dda355'], road: '#9c6b46', roadHi: '#a97850',
+    edge: '#8a4b1d', kerb: '#c0392b', arch: '#c0392b', feature: 'oasis',
+    kinds: ['palm', 'palm', 'rock', 'cactus', 'tent', 'stall', 'bones', 'shrub'],
+    seed: 20261222, ripple: 'rgba(190,130,60,0.35)',
+  },
+  {
+    id: 'oasis', name: 'Oasis Loop', tag: 'palm ring, fast sweepers',
+    control: [
+      [700, 1620], [1250, 1720], [1850, 1600], [2280, 1220], [2240, 760],
+      [1820, 470], [1280, 400], [760, 470], [420, 820], [430, 1260],
+    ],
+    start: [1250, 1705], cut: [[1960, 560], [1560, 430]],
+    ground: ['#b8d97a', '#8fc45e', '#6da844'], road: '#8a6a48', roadHi: '#997650',
+    edge: '#4a6b2a', kerb: '#1d9e8f', arch: '#1d7a6e', feature: 'lake',
+    kinds: ['palm', 'palm', 'palm', 'shrub', 'shrub', 'tent', 'rock', 'stall'],
+    seed: 777001, ripple: 'rgba(255,255,220,0.30)',
+  },
+  {
+    id: 'canyon', name: 'Canyon Switchbacks', tag: 'mesa hairpins, no mercy',
+    control: [
+      [720, 1660], [1300, 1720], [1950, 1580], [2320, 1180], [1980, 900],
+      [2280, 560], [1780, 380], [1320, 620], [900, 400], [520, 640],
+      [760, 980], [420, 1240], [500, 1540],
+    ],
+    start: [1300, 1705], cut: [[2050, 700], [1700, 430]],
+    ground: ['#d98a52', '#c46a38', '#a85228'], road: '#7c4a30', roadHi: '#8a5638',
+    edge: '#5d2f16', kerb: '#e8a13c', arch: '#8a3b12', feature: 'mesas',
+    kinds: ['rock', 'rock', 'cactus', 'bones', 'shrub', 'tent', 'rock', 'cactus'],
+    seed: 424242, ripple: 'rgba(120,50,20,0.35)',
+  },
+  {
+    id: 'lantern', name: 'Lantern Night', tag: 'festival lights after dark',
+    control: [
+      [780, 1640], [1380, 1700], [1980, 1520], [2300, 1040], [2020, 620],
+      [1500, 780], [1160, 480], [700, 420], [400, 780], [470, 1280],
+    ],
+    start: [1380, 1685], cut: [[1620, 700], [1240, 540]],
+    ground: ['#2c2a55', '#232047', '#1a1838'], road: '#4a4470', roadHi: '#554e80',
+    edge: '#14122a', kerb: '#f2a541', arch: '#7a2a4a', feature: 'lanterns',
+    kinds: ['stall', 'tent', 'palm', 'stall', 'tent', 'shrub', 'stall', 'palm'],
+    seed: 909090, ripple: 'rgba(160,150,255,0.22)',
+  },
+  {
+    id: 'salt', name: 'Salt Flat Sprint', tag: 'flat out, nowhere to hide',
+    control: [
+      [640, 1580], [1350, 1680], [2080, 1560], [2380, 1100], [2300, 620],
+      [1760, 400], [1040, 380], [480, 560], [340, 1080],
+    ],
+    start: [1350, 1665], cut: [[2050, 520], [1660, 415]],
+    ground: ['#f7f0dc', '#efe3c2', '#e2d2a8'], road: '#b09a72', roadHi: '#bda87e',
+    edge: '#8a744a', kerb: '#37b6e8', arch: '#2a7a9e', feature: 'salt',
+    kinds: ['bones', 'rock', 'shrub', 'bones', 'cactus', 'rock', 'tent', 'shrub'],
+    seed: 313131, ripple: 'rgba(190,170,120,0.40)',
+  },
+  {
+    id: 'rooftop', name: 'Medina Rooftops', tag: 'over the old town roofs',
+    control: [
+      [700, 1660], [1280, 1700], [1900, 1560], [2260, 1120], [1960, 760],
+      [2200, 470], [1620, 360], [1180, 600], [820, 380], [460, 620],
+      [560, 1080], [400, 1420],
+    ],
+    start: [1280, 1685], cut: [[1720, 430], [1300, 560]],
+    ground: ['#c96f4a', '#b85c38', '#9e4a2a'], road: '#6e4a3a', roadHi: '#7c5542',
+    edge: '#4a2a1a', kerb: '#ffd23f', arch: '#5b2a6e', feature: 'roofs',
+    kinds: ['stall', 'tent', 'stall', 'palm', 'tent', 'stall', 'shrub', 'tent'],
+    seed: 606060, ripple: 'rgba(255,200,150,0.28)',
+  },
 ];
 
 function catmullRom(p0, p1, p2, p3, t) {
@@ -20,8 +95,9 @@ function catmullRom(p0, p1, p2, p3, t) {
   ];
 }
 
-// Sample the spline into evenly spaced centreline points with tangents.
-export function buildCentreline(samples = 760) {
+// Sample one circuit's spline into centreline points with tangents + curve.
+export function buildCentreline(circuit, samples = 760) {
+  const CONTROL = circuit.control;
   const pts = [];
   const n = CONTROL.length;
   for (let i = 0; i < samples; i++) {
@@ -42,17 +118,47 @@ export function buildCentreline(samples = 760) {
     pts[i].curve = Math.abs(Math.atan2(b.ty, b.tx) - Math.atan2(a.ty, a.tx));
     if (pts[i].curve > Math.PI) pts[i].curve = 2 * Math.PI - pts[i].curve;
   }
-  // Rotate so sample 0 is the start line on the bottom market straight.
+  // Rotate so sample 0 is the start line on the bottom straight.
   let start = 0, best = Infinity;
   pts.forEach((p, i) => {
-    const d = (p.x - 1250) ** 2 + (p.y - 1690) ** 2;
+    const d = (p.x - circuit.start[0]) ** 2 + (p.y - circuit.start[1]) ** 2;
     if (d < best) { best = d; start = i; }
   });
   return pts.slice(start).concat(pts.slice(0, start));
 }
 
-export const CENTRE = buildCentreline();
-export const N = CENTRE.length;
+// Live circuit state (ES-module live bindings: importers see swaps).
+export let circuitIndex = 0;
+export let CIRCUIT = CIRCUITS[0];
+export let CENTRE = buildCentreline(CIRCUIT);
+export let N = CENTRE.length;
+export let SHORTCUT = null;
+
+function sampleNear(x, y) {
+  let best = 0, bestD = Infinity;
+  CENTRE.forEach((p, i) => {
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (d < bestD) { bestD = d; best = i; }
+  });
+  return best;
+}
+
+function buildShortcut() {
+  const from = sampleNear(CIRCUIT.cut[0][0], CIRCUIT.cut[0][1]);
+  const to = sampleNear(CIRCUIT.cut[1][0], CIRCUIT.cut[1][1]);
+  const a = pointAt(from, 0), b = pointAt(to, 0);
+  return { ax: a.x, ay: a.y, bx: b.x, by: b.y, half: 74, from, to };
+}
+
+export function setCircuit(index) {
+  circuitIndex = ((index % CIRCUITS.length) + CIRCUITS.length) % CIRCUITS.length;
+  CIRCUIT = CIRCUITS[circuitIndex];
+  CENTRE = buildCentreline(CIRCUIT);
+  N = CENTRE.length;
+  SHORTCUT = buildShortcut();
+  return CIRCUIT;
+}
+SHORTCUT = buildShortcut();
 
 // Point at fractional sample s, offset sideways by `lat` px (left positive).
 export function pointAt(s, lat = 0) {
@@ -76,23 +182,6 @@ export function nearestSample(x, y, hint) {
   }
   return { index: best, dist: Math.sqrt(bestD) };
 }
-
-// The plank shortcut: a chord across the northern hairpin dip, from the
-// (1760,560) shoulder to the (1240,560) shoulder. Riding inside this corridor
-// counts as road and skips the long way round the dip.
-function sampleNear(x, y) {
-  let best = 0, bestD = Infinity;
-  CENTRE.forEach((p, i) => {
-    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
-    if (d < bestD) { bestD = d; best = i; }
-  });
-  return best;
-}
-export const SHORTCUT = (() => {
-  const from = sampleNear(1730, 585), to = sampleNear(1270, 585);
-  const a = pointAt(from, 0), b = pointAt(to, 0);
-  return { ax: a.x, ay: a.y, bx: b.x, by: b.y, half: 74, from, to };
-})();
 
 export function shortcutDistance(x, y) {
   const { ax, ay, bx, by } = SHORTCUT;
@@ -149,12 +238,12 @@ export function makeBoostPads() {
   return pads;
 }
 
-// Deterministic scenery scatter (seeded, so every run paints the same desert).
+// Deterministic scenery scatter (seeded per circuit, same desert every run).
 export function makeScenery() {
-  let seed = 20261222;
+  let seed = CIRCUIT.seed;
   const rand = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   const items = [];
-  const kinds = ['palm', 'palm', 'rock', 'cactus', 'tent', 'stall', 'bones', 'shrub'];
+  const kinds = CIRCUIT.kinds;
   for (let i = 0; i < 340 && items.length < 190; i++) {
     const x = 60 + rand() * (WORLD.w - 120), y = 60 + rand() * (WORLD.h - 120);
     let clear = true;

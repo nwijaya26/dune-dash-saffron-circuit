@@ -8,6 +8,8 @@ export const ITEMS = {
   bubble: { name: 'Bubble Shield', icon: '🫧', colour: '#4db8e8', blurb: 'Blocks one hit' },
   magnet: { name: 'Date Magnet',  icon: '🧲', colour: '#b04de8', blurb: 'Pulls in golden dates' },
   devil:  { name: 'Dust Devil',   icon: '🌪', colour: '#e8a13c', blurb: 'Spins the kart ahead of you' },
+  lantern:{ name: 'Lantern Flare',icon: '🏮', colour: '#f2a541', blurb: 'Dazzles the kart ahead: slow!' },
+  carpet: { name: 'Magic Carpet', icon: '🧞', colour: '#7a2a6e', blurb: 'Hover over sand, no slowdown' },
 };
 
 // Position-weighted draw: leaders mostly get defence, tail-enders get rockets.
@@ -20,6 +22,8 @@ export function rollItem(place, fieldSize, rand = Math.random) {
     ['magnet', 12 + behind * 8],
     ['scarab', 6 + behind * 26],
     ['devil', 2 + behind * 14],
+    ['lantern', 10 + behind * 10],
+    ['carpet', 8 + behind * 12],
   ];
   let total = 0;
   for (const [, w] of table) total += w;
@@ -52,6 +56,23 @@ export function useItem(race, kart) {
       vx: fx * 620, vy: fy * 620, angle: kart.angle, owner: kart, life: 4.5,
     });
     race.event(kart, '🪲 Scarab away!');
+  } else if (id === 'lantern') {
+    const ahead = race.kartAheadOf(kart);
+    if (ahead && ahead.shield > 0) {
+      ahead.shield = 0;
+      race.event(ahead, '🫧 Shield blocked the Lantern Flare!');
+    } else if (ahead) {
+      ahead.slow = 2.6;
+      ahead.boost = 0;
+      race.event(kart, '🏮 Lantern Flare dazzles ' + ahead.name + '!');
+    } else {
+      kart.boost = Math.max(kart.boost, 0.7);
+      race.event(kart, '🏮 Lantern Flare fizzles');
+    }
+  } else if (id === 'carpet') {
+    kart.carpet = 3.2;
+    kart.boost = Math.max(kart.boost, 0.85);
+    race.event(kart, '🧞 Magic Carpet — sand can\'t slow you!');
   } else if (id === 'devil') {
     const ahead = race.kartAheadOf(kart);
     if (ahead) { hitKart(race, ahead, kart, '🌪 Dust Devil!'); }
