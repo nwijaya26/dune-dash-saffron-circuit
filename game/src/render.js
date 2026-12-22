@@ -2,7 +2,10 @@
 // oasis, plank shortcut), top-down karts with drivers, particles, and the HUD
 // (lap counter, position tower, item slot, minimap, speed).
 
-import { CENTRE, CIRCUIT, CIRCUITS, N, TRACK_HALF, WORLD, SHORTCUT, buildCentreline, pointAt } from './track.js';
+import {
+  CENTRE, CIRCUIT, CIRCUITS, CUP_LAYOUTS, N, TRACK_HALF, WORLD, SHORTCUT,
+  buildCentreline, layoutLabel, layoutName, pointAt, reversed,
+} from './track.js';
 import { ITEMS } from './items.js';
 import { camelPositions } from './caravan.js';
 
@@ -234,11 +237,11 @@ function startArch(ctx) {
   const mid = pointAt(0, 0);
   ctx.save();
   ctx.translate(mid.x, mid.y - 158);
-  const label = CIRCUIT.name.toUpperCase();
+  const label = layoutName.toUpperCase();
   roundRect(ctx, -215, -32, 430, 64, 12);
   ctx.fillStyle = CIRCUIT.arch; ctx.fill();
   ctx.lineWidth = 4; ctx.strokeStyle = '#ffd23f'; ctx.stroke();
-  text(ctx, label, 0, 2, label.length > 16 ? 27 : 34, '#fff7e0');
+  text(ctx, label, 0, 2, label.length > 22 ? 23 : label.length > 16 ? 27 : 34, '#fff7e0');
   ctx.restore();
   for (const p of [a, b]) {
     ctx.beginPath(); ctx.arc(p.x, p.y, 17, 0, Math.PI * 2);
@@ -274,7 +277,7 @@ function drawShortcut(ctx) {
   roundRect(ctx, -72, -34, 144, 40, 8);
   ctx.fillStyle = '#f7e8c8'; ctx.fill();
   ctx.lineWidth = 3; ctx.strokeStyle = '#6b3410'; ctx.stroke();
-  text(ctx, 'SHORTCUT →', 0, -13, 24, '#6b3410');
+  text(ctx, reversed ? '← SHORTCUT' : 'SHORTCUT →', 0, -13, 24, '#6b3410');
   ctx.restore();
 }
 
@@ -705,7 +708,8 @@ export function drawHud(ctx, race) {
   // Race clock + best lap, top-centre.
   panel(ctx, VIEW.w / 2 - 118, 16, 236, 66);
   text(ctx, formatTime(race.time), VIEW.w / 2, 42, 34, '#ffffff');
-  text(ctx, player.bestLap ? 'best lap ' + formatTime(player.bestLap) : CIRCUIT.name, VIEW.w / 2, 68, 17, '#ffd9a0');
+  text(ctx, player.bestLap ? 'best lap ' + formatTime(player.bestLap) : layoutName,
+    VIEW.w / 2, 68, layoutName.length > 20 ? 14 : 17, '#ffd9a0');
   // Item slot, top-right.
   panel(ctx, VIEW.w - 212, 16, 194, 104);
   if (player.roulette > 0) {
@@ -782,6 +786,30 @@ function drawMinimap(ctx, race, x, y, w, h) {
   ctx.lineWidth = 6;
   ctx.strokeStyle = '#96602e';
   ctx.stroke();
+  // Direction chevrons on the loop + start tick, so reverse reads at a glance.
+  for (const s of [70, 260, 450, 640]) {
+    const p = CENTRE[s % N];
+    ctx.save();
+    ctx.translate(sx(p.x), sy(p.y));
+    ctx.rotate(Math.atan2(p.ty, p.tx));
+    ctx.beginPath();
+    ctx.moveTo(9, 0); ctx.lineTo(-6, -7); ctx.lineTo(-6, 7);
+    ctx.closePath();
+    ctx.fillStyle = '#ffd23f';
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = '#6b3410';
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.arc(sx(CENTRE[0].x), sy(CENTRE[0].y), 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#22242a';
+  ctx.stroke();
+  if (reversed) text(ctx, '◀ REVERSE', x + w / 2, y + 16, 17, '#ffd23f');
   if (race.caravan) {
     for (const camel of camelPositions(race.caravan)) {
       ctx.beginPath();
@@ -816,7 +844,8 @@ export function menuCardRect(i) {
     w: MENU_CARDS.w, h: MENU_CARDS.h,
   };
 }
-export const CUP_BUTTON = { x: VIEW.w / 2 - 330, y: 576, w: 420, h: 62 };
+export const REVERSE_BUTTON = { x: 70, y: 576, w: 252, h: 62 };
+export const CUP_BUTTON = { x: 340, y: 576, w: 400, h: 62 };
 
 const miniCache = new Map();
 function miniOutline(circuit) {
@@ -828,9 +857,9 @@ export function drawMenu(ctx, race, time) {
   ctx.fillStyle = 'rgba(43,20,8,0.55)';
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
   outlined(ctx, 'DUNE DASH GP', VIEW.w / 2, 62, 76, '#ffd23f');
-  outlined(ctx, '🐪 Draft the camel caravan for boost — don\'t hit it! · 6 circuits · 8 karts · 8 items',
+  outlined(ctx, '🐪 Draft the camel caravan for boost — don\'t hit it! · 12 layouts · 8 karts · 8 items',
     VIEW.w / 2, 122, 29, '#ffffff');
-  text(ctx, 'Pick a circuit for a single race, or run the full 6-race cup for points',
+  text(ctx, '6 circuits × forward / reverse = 12 layouts — pick one, or run the 6-race cup (directions alternate)',
     VIEW.w / 2, 158, 22, '#ffd9a0');
   CIRCUITS.forEach((circuit, i) => {
     const r = menuCardRect(i);
@@ -861,12 +890,41 @@ export function drawMenu(ctx, race, time) {
     ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.lineWidth = 2.5; ctx.strokeStyle = '#22242a'; ctx.stroke();
+    // Direction chevrons flip with the reverse toggle.
+    for (const k of [24, 72, 120, 168]) {
+      const p = pts[k % pts.length];
+      ctx.save();
+      ctx.translate(sx(p.x), sy(p.y));
+      ctx.rotate(Math.atan2(p.ty, p.tx) + (race.menuReverse ? Math.PI : 0));
+      ctx.beginPath();
+      ctx.moveTo(10, 0); ctx.lineTo(-7, -8); ctx.lineTo(-7, 8);
+      ctx.closePath();
+      ctx.fillStyle = '#ffd23f';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#6b3410';
+      ctx.stroke();
+      ctx.restore();
+    }
     const dark = circuit.id === 'lantern';
-    text(ctx, (i + 1) + '. ' + circuit.name, r.x + r.w / 2, r.y + r.h - 38, 27,
+    text(ctx, (i + 1) + '. ' + circuit.name + (race.menuReverse ? ' Reverse' : ''),
+      r.x + r.w / 2, r.y + r.h - 38, race.menuReverse ? 24 : 27,
       dark ? '#ffffff' : '#3a1e08');
-    text(ctx, circuit.tag + ' · 3 laps', r.x + r.w / 2, r.y + r.h - 13, 18,
+    text(ctx, circuit.tag + ' · ' + (race.menuReverse ? '◀ reverse' : 'forward ▶'),
+      r.x + r.w / 2, r.y + r.h - 13, 16,
       dark ? '#ffd9a0' : '#6b3410');
   });
+  // Reverse toggle: every card above flips direction with it.
+  roundRect(ctx, REVERSE_BUTTON.x, REVERSE_BUTTON.y, REVERSE_BUTTON.w, REVERSE_BUTTON.h, 16);
+  ctx.fillStyle = race.menuReverse ? '#b04de8' : 'rgba(43,20,8,0.9)';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = race.menuReverse ? '#ffd23f' : '#f2a541';
+  ctx.stroke();
+  text(ctx, '⇄ REVERSE: ' + (race.menuReverse ? 'ON' : 'OFF'),
+    REVERSE_BUTTON.x + REVERSE_BUTTON.w / 2, REVERSE_BUTTON.y + 24, 27, '#ffffff');
+  text(ctx, 'key R · 12 layouts total',
+    REVERSE_BUTTON.x + REVERSE_BUTTON.w / 2, REVERSE_BUTTON.y + 48, 16, '#ffd9a0');
   // Cup button (the breadth headline) + difficulty chips.
   const pulse = 1 + Math.sin(time * 4) * 0.02;
   ctx.save();
@@ -890,7 +948,7 @@ export function drawMenu(ctx, race, time) {
     ctx.stroke();
     text(ctx, label, bx + 64, 608, 19, '#ffffff');
   });
-  text(ctx, 'WASD / arrows drive · SHIFT drift · E item · hold mouse to steer · keys 1-6 pick a circuit',
+  text(ctx, 'WASD / arrows drive · SHIFT drift · E item · hold mouse to steer · keys 1-6 circuit · R reverse · C cup',
     VIEW.w / 2, 682, 21, '#ffd9a0');
 }
 
@@ -898,10 +956,9 @@ export function drawCountdown(ctx, race) {
   const n = Math.ceil(race.countdown);
   const label = race.countdown > 0.15 ? String(Math.min(3, n)) : 'GO!';
   outlined(ctx, label, VIEW.w / 2 + 230, 238, 128, label === 'GO!' ? '#43e06a' : '#ffd23f');
-  outlined(ctx, CIRCUIT.name + ' — 8 karts, 3 laps' +
-    (race.mode === 'cup' ? ', cup race ' + (race.cupIndex + 1) + ' / 6' : '') +
-    ' · 🐪 draft the caravan!',
-    VIEW.w / 2 + 60, 662, 30, '#ffffff');
+  const line = layoutName + ' — 8 karts, 3 laps' +
+    (race.mode === 'cup' ? ', cup race ' + (race.cupIndex + 1) + ' / 6' : '');
+  outlined(ctx, line, VIEW.w / 2, 662, line.length > 50 ? 24 : 28, '#ffffff');
 }
 
 export function drawResults(ctx, race) {
@@ -913,11 +970,11 @@ export function drawResults(ctx, race) {
   outlined(ctx, player.place === 1 ? '🏆 YOU WIN!' : 'FINISH — ' + ordinal(player.place),
     VIEW.w / 2, 78, 72, player.place === 1 ? '#ffd23f' : '#ffffff');
   if (cup) {
-    outlined(ctx, finalRace ? '🏆 CUP FINAL STANDINGS' :
-      '🏆 CUP STANDINGS after race ' + (race.cupIndex + 1) + ' / 6 — ' + CIRCUIT.name,
+    outlined(ctx, finalRace ? '🏆 CUP FINAL STANDINGS — ' + layoutName :
+      '🏆 CUP STANDINGS after race ' + (race.cupIndex + 1) + ' / 6 — ' + layoutName,
       VIEW.w / 2, 132, 32, '#ffffff');
   } else {
-    outlined(ctx, CIRCUIT.name + ' — final order', VIEW.w / 2, 132, 32, '#ffffff');
+    outlined(ctx, layoutName + ' — final order', VIEW.w / 2, 132, 32, '#ffffff');
   }
   panel(ctx, VIEW.w / 2 - 360, 158, 720, 8 * 46 + 58, 0.9);
   const order = cup
@@ -944,8 +1001,10 @@ export function drawResults(ctx, race) {
         VIEW.w / 2 + 308, y, 27, '#ffd9a0', 'right');
     }
   });
-  outlined(ctx, cup && !finalRace ? 'Click / Enter — next cup race: ' + CIRCUITS[race.cupIndex + 1].name :
-    cup ? 'Click / Enter — back to track select' : 'Press R or click to race again',
+  outlined(ctx, cup && !finalRace
+    ? 'Click / Enter — next cup race: ' +
+      layoutLabel(CUP_LAYOUTS[race.cupIndex + 1].index, CUP_LAYOUTS[race.cupIndex + 1].reverse)
+    : cup ? 'Click / Enter — back to track select' : 'Press R or click to race again',
     VIEW.w / 2, 648, 31, '#ffffff');
 }
 

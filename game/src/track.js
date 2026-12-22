@@ -1,6 +1,8 @@
-// track.js — six desert circuits, one shared spline engine. Each circuit has
-// its own shape, palette, scenery mix and plank shortcut; setCircuit() swaps
-// the live centreline that physics, AI and rendering all read.
+// track.js — six desert circuits, one shared spline engine, twelve layouts:
+// every circuit also runs in reverse (same start line, opposite direction,
+// shortcut mouth swapped). Each circuit has its own shape, palette, scenery
+// mix and plank shortcut; setCircuit() swaps the live centreline that
+// physics, AI, caravan and rendering all read.
 
 export const WORLD = { w: 2700, h: 2000 };
 export const TRACK_HALF = 96;          // half the road width, world px
@@ -95,19 +97,8 @@ function catmullRom(p0, p1, p2, p3, t) {
   ];
 }
 
-// Sample one circuit's spline into centreline points with tangents + curve.
-export function buildCentreline(circuit, samples = 760) {
-  const CONTROL = circuit.control;
-  const pts = [];
-  const n = CONTROL.length;
-  for (let i = 0; i < samples; i++) {
-    const u = (i / samples) * n;
-    const k = Math.floor(u), t = u - k;
-    const [x, y] = catmullRom(
-      CONTROL[(k - 1 + n) % n], CONTROL[k % n],
-      CONTROL[(k + 1) % n], CONTROL[(k + 2) % n], t);
-    pts.push({ x, y, tx: 0, ty: 0, curve: 0 });
-  }
+function addTangents(pts) {
+  const samples = pts.length;
   for (let i = 0; i < samples; i++) {
     const a = pts[(i - 2 + samples) % samples], b = pts[(i + 2) % samples];
     const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
@@ -118,17 +109,47 @@ export function buildCentreline(circuit, samples = 760) {
     pts[i].curve = Math.abs(Math.atan2(b.ty, b.tx) - Math.atan2(a.ty, a.tx));
     if (pts[i].curve > Math.PI) pts[i].curve = 2 * Math.PI - pts[i].curve;
   }
+  return pts;
+}
+
+// Sample one circuit's spline into centreline points with tangents + curve.
+// Reverse keeps sample 0 on the same start line and walks the loop the
+// other way, so grid, laps, AI, caravan and minimap all follow for free.
+export function buildCentreline(circuit, samples = 760, reverse = false) {
+  const CONTROL = circuit.control;
+  let pts = [];
+  const n = CONTROL.length;
+  for (let i = 0; i < samples; i++) {
+    const u = (i / samples) * n;
+    const k = Math.floor(u), t = u - k;
+    const [x, y] = catmullRom(
+      CONTROL[(k - 1 + n) % n], CONTROL[k % n],
+      CONTROL[(k + 1) % n], CONTROL[(k + 2) % n], t);
+    pts.push({ x, y, tx: 0, ty: 0, curve: 0 });
+  }
   // Rotate so sample 0 is the start line on the bottom straight.
   let start = 0, best = Infinity;
   pts.forEach((p, i) => {
     const d = (p.x - circuit.start[0]) ** 2 + (p.y - circuit.start[1]) ** 2;
     if (d < best) { best = d; start = i; }
   });
-  return pts.slice(start).concat(pts.slice(0, start));
+  pts = pts.slice(start).concat(pts.slice(0, start));
+  if (reverse) pts = [pts[0], ...pts.slice(1).reverse()];
+  return addTangents(pts);
 }
+
+// Twelve playable layouts: six circuits, each forward and reverse.
+export const LAYOUT_COUNT = CIRCUITS.length * 2;
+export function layoutLabel(index, reverse) {
+  return CIRCUITS[index].name + (reverse ? ' Reverse' : '');
+}
+// The cup alternates direction so both halves of the layout list get raced.
+export const CUP_LAYOUTS = CIRCUITS.map((_, i) => ({ index: i, reverse: i % 2 === 1 }));
 
 // Live circuit state (ES-module live bindings: importers see swaps).
 export let circuitIndex = 0;
+export let reversed = false;
+export let layoutName = CIRCUITS[0].name;
 export let CIRCUIT = CIRCUITS[0];
 export let CENTRE = buildCentreline(CIRCUIT);
 export let N = CENTRE.length;
@@ -144,16 +165,21 @@ function sampleNear(x, y) {
 }
 
 function buildShortcut() {
-  const from = sampleNear(CIRCUIT.cut[0][0], CIRCUIT.cut[0][1]);
-  const to = sampleNear(CIRCUIT.cut[1][0], CIRCUIT.cut[1][1]);
+  // In reverse the far shoulder becomes the mouth you enter from.
+  const entry = reversed ? CIRCUIT.cut[1] : CIRCUIT.cut[0];
+  const exit = reversed ? CIRCUIT.cut[0] : CIRCUIT.cut[1];
+  const from = sampleNear(entry[0], entry[1]);
+  const to = sampleNear(exit[0], exit[1]);
   const a = pointAt(from, 0), b = pointAt(to, 0);
   return { ax: a.x, ay: a.y, bx: b.x, by: b.y, half: 74, from, to };
 }
 
-export function setCircuit(index) {
+export function setCircuit(index, reverse = false) {
   circuitIndex = ((index % CIRCUITS.length) + CIRCUITS.length) % CIRCUITS.length;
+  reversed = !!reverse;
   CIRCUIT = CIRCUITS[circuitIndex];
-  CENTRE = buildCentreline(CIRCUIT);
+  layoutName = layoutLabel(circuitIndex, reversed);
+  CENTRE = buildCentreline(CIRCUIT, 760, reversed);
   N = CENTRE.length;
   SHORTCUT = buildShortcut();
   return CIRCUIT;

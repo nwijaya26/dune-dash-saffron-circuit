@@ -3,8 +3,8 @@
 // scenes (?shot=grid|race|item|finish) rendered by the game's own code.
 
 import {
-  CIRCUIT, CIRCUITS, LAPS, N, WORLD, makeItemBoxes, makeCoins, makeBoostPads,
-  makeScenery, pointAt, setCircuit,
+  CIRCUIT, CIRCUITS, CUP_LAYOUTS, LAPS, N, WORLD, makeItemBoxes, makeCoins,
+  makeBoostPads, makeScenery, pointAt, setCircuit,
 } from './track.js';
 import { makeCaravan, stepCaravan } from './caravan.js';
 import { makeKart, driveKart, aiInput, collideKarts, stepHazards } from './karts.js';
@@ -13,7 +13,7 @@ import { SoundBank } from './audio.js';
 import {
   VIEW, paintWorld, drawKart, drawPickups, drawHud, drawCaravan,
   drawMenu, drawCountdown, drawResults, drawPause, ordinal, outlined,
-  menuCardRect, CUP_BUTTON,
+  menuCardRect, CUP_BUTTON, REVERSE_BUTTON,
 } from './render.js';
 
 const canvas = document.getElementById('game');
@@ -30,6 +30,7 @@ const DIFFICULTIES = [
 const race = {
   state: 'menu',           // menu | countdown | race | results
   mode: 'single',          // single | cup (6 races, cumulative points)
+  menuReverse: false,      // track-select direction toggle (12 layouts)
   cupIndex: 0,
   cupPoints: [0, 0, 0, 0, 0, 0, 0, 0],
   cupRacePoints: [0, 0, 0, 0, 0, 0, 0, 0],
@@ -86,14 +87,14 @@ const race = {
   },
 };
 
-function loadCircuit(index) {
-  setCircuit(index);
+function loadCircuit(index, reverse = false) {
+  setCircuit(index, reverse);
   worldCanvas = paintWorld(makeScenery());
 }
 
 function startSingle(index) {
   race.mode = 'single';
-  loadCircuit(index);
+  loadCircuit(index, race.menuReverse);
   resetRace();
 }
 
@@ -101,14 +102,15 @@ function startCup() {
   race.mode = 'cup';
   race.cupIndex = 0;
   race.cupPoints = [0, 0, 0, 0, 0, 0, 0, 0];
-  loadCircuit(0);
+  loadCircuit(CUP_LAYOUTS[0].index, CUP_LAYOUTS[0].reverse);
   resetRace();
 }
 
 function advanceFromResults() {
   if (race.mode === 'cup' && race.cupIndex < CIRCUITS.length - 1) {
     race.cupIndex++;
-    loadCircuit(race.cupIndex);
+    const layout = CUP_LAYOUTS[race.cupIndex];
+    loadCircuit(layout.index, layout.reverse);
     resetRace();
   } else if (race.mode === 'cup') {
     race.mode = 'single';
@@ -176,6 +178,7 @@ window.addEventListener('keydown', (e) => {
   if (key === 'r' && race.state !== 'menu') resetRace();
   if (race.state === 'menu') {
     if (key >= '1' && key <= '6') startSingle(Number(key) - 1);
+    if (key === 'r' || key === 'v') race.menuReverse = !race.menuReverse;
     if (key === 'c' || key === 'enter' || key === ' ') startCup();
     if (key === 'd') setDifficulty((race.difficultyIndex + 1) % DIFFICULTIES.length);
   } else if (race.state === 'results' && (key === 'enter' || key === ' ')) {
@@ -202,6 +205,10 @@ canvas.addEventListener('pointerdown', (e) => {
     for (let i = 0; i < CIRCUITS.length; i++) {
       const r = menuCardRect(i);
       if (p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) { startSingle(i); return; }
+    }
+    if (p.x > REVERSE_BUTTON.x && p.x < REVERSE_BUTTON.x + REVERSE_BUTTON.w &&
+        p.y > REVERSE_BUTTON.y && p.y < REVERSE_BUTTON.y + REVERSE_BUTTON.h) {
+      race.menuReverse = !race.menuReverse; return;
     }
     if (p.x > CUP_BUTTON.x && p.x < CUP_BUTTON.x + CUP_BUTTON.w &&
         p.y > CUP_BUTTON.y && p.y < CUP_BUTTON.y + CUP_BUTTON.h) { startCup(); return; }
@@ -380,6 +387,8 @@ function stageShot(kind) {
   if (kind === 'race') kind = 'cover';
   if (kind === 'finish' || kind === 'item') kind = 'cup';
   if (kind === 'tracks') {
+    // Track select with the reverse toggle on: 12 layouts on show.
+    race.menuReverse = true;
     loadCircuit(0);
     resetRace();
     race.state = 'menu';
@@ -388,10 +397,14 @@ function stageShot(kind) {
     return;
   }
   if (kind === 'cup') {
-    // Final cup standings over the Lantern Night finish straight.
+    // Final cup standings: race 6 is Medina Rooftops in reverse.
     race.mode = 'cup';
     race.cupIndex = 5;
-    loadCircuit(5);
+    loadCircuit(CUP_LAYOUTS[5].index, CUP_LAYOUTS[5].reverse);
+  } else if (kind === 'grid') {
+    // Countdown grid on a reverse layout, facing the other way.
+    race.mode = 'single';
+    loadCircuit(2, true);
   } else {
     race.mode = 'single';
     loadCircuit(0);
@@ -415,13 +428,16 @@ function stageShot(kind) {
     race.time = 0;
   } else if (kind === 'cover') {
     // Cover: player drafting the camel caravan at full boost, pack behind.
+    // The item row that would sit on the camels is cleared so the caravan
+    // and its wake chevrons read clean.
     race.state = 'race';
     race.time = 34.6;
-    race.caravan.s = 255;
-    place(player, 193, 34, 438, 2);          // in the wake, behind the tail
+    race.caravan.s = 270;
+    for (const box of race.boxes) if (box.s === 250) box.active = false;
+    place(player, 208, 34, 438, 2);          // in the wake, behind the tail
     player.boost = 0.9; player.caravanDraft = true;
     player.item = 'chili'; player.coins = 6; player.bestLap = 16.9;
-    const spots = [[183, -40], [175, 8], [167, -62], [159, 30], [149, -24], [139, 48], [129, -48]];
+    const spots = [[198, -40], [190, 8], [182, -62], [174, 30], [164, -24], [154, 48], [144, -48]];
     race.karts.slice(1).forEach((kart, i) => place(kart, spots[i][0], spots[i][1], 338, 2));
     race.karts[1].item = 'lantern';
     race.karts[3].carpet = 2.5;
@@ -441,7 +457,7 @@ function stageShot(kind) {
     race.caravan.s = 120;
     race.cupPoints = [68, 61, 55, 47, 39, 31, 24, 18];
     race.cupRacePoints = [15, 12, 10, 8, 6, 4, 2, 1];
-    race.feed = ['🏁 Cup decided at Medina Rooftops!'];
+    race.feed = ['🏁 Cup decided at Medina Rooftops Reverse!'];
   }
   updatePlaces();
   race.camera.x = player.x;

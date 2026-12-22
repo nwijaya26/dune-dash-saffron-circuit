@@ -2,12 +2,14 @@
 
 [![make.fun · best-kart-racer-game-20261222-1600](https://make.fun/badge/best-kart-racer-game-20261222-1600.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 
-**DUNE DASH GP — draft the camel caravan for boost: 6 circuits, 6-race cup,
-8 karts, 8 items.** An original top-down kart racer across six desert
+**DUNE DASH GP — caravan-draft kart racer: 12 layouts (6 circuits + reverse),
+cup, 8 karts, 8 items.** An original top-down kart racer across six desert
 circuits (Saffron Market, Oasis Loop, Canyon Switchbacks, Lantern Night,
 Salt Flat Sprint, Medina Rooftops), each with its own shape, palette and
-plank shortcut. Race a single circuit or the full 6-race cup for cumulative
-points (15/12/10/8/6/4/2/1). Signature mechanic: a five-camel spice caravan
+plank shortcut — and every circuit also runs in reverse from the same start
+line, for 12 playable layouts. Race a single layout or the full 6-race cup
+(directions alternate) for cumulative points (15/12/10/8/6/4/2/1). Signature
+mechanic: a five-camel spice caravan
 plods along the racing line — draft in its wake for a sustained boost, touch
 a camel and you spin; AI rivals draft and pass it too. Also: 8 racers,
 3 laps, drift boosts with blue/orange tiers, slipstream, golden dates, and
@@ -23,8 +25,9 @@ node serve.ts   # then open http://localhost:8080
 ```
 
 Controls: WASD / arrows drive, SHIFT drift, E use item, hold mouse to steer,
-P pause, M mute, R restart. Menu: keys 1-6 pick a circuit, C/Enter starts
-the 6-race cup, D cycles difficulty.
+P pause, M mute, R restart. Menu: keys 1-6 pick a circuit, R toggles
+forward/reverse (12 layouts), C/Enter starts the 6-race cup, D cycles
+difficulty.
 
 ---
 
