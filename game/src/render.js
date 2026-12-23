@@ -1079,8 +1079,8 @@ export function drawMenu(ctx, race, time) {
   outlined(ctx, '🐪 Draft the camel caravan for boost — don\'t hit it! · ' + LAYOUT_COUNT +
     ' layouts · 4 cups · 12 karts · 16 items',
     VIEW.w / 2, 112, 28, '#ffffff');
-  text(ctx, '6 circuits × forward/reverse × day/night × clear/storm = ' + LAYOUT_COUNT +
-    ' layouts — storm cuts grip and pushes a crosswind. Pick a layout, or a cup below.',
+  text(ctx, '6 circuits × fwd/reverse × day/night × clear/storm = ' + LAYOUT_COUNT +
+    ' layouts — storm cuts grip, pushes crosswind',
     VIEW.w / 2, 148, 21, '#ffd9a0');
   CIRCUITS.forEach((circuit, i) => {
     const pal = paletteFor(circuit, race.menuNight, race.menuStorm);
@@ -1131,14 +1131,14 @@ export function drawMenu(ctx, race, time) {
     const dark = pal.dark;
     const cardName = (i + 1) + '. ' + layoutLabel(i, race.menuReverse, race.menuNight, race.menuStorm);
     text(ctx, cardName, r.x + r.w / 2, r.y + r.h - 38,
-      cardName.length > 34 ? 19 : cardName.length > 27 ? 22 : 26,
+      cardName.length > 40 ? 16 : cardName.length > 34 ? 18 : cardName.length > 27 ? 21 : 25,
       dark ? '#ffffff' : '#3a1e08');
     text(ctx, race.menuStorm
         ? '🌪 ' + pal.note + ' · grip ' + Math.round(pal.grip * 100) + '% · wind ' + pal.wind
         : race.menuNight
         ? '🌙 ' + pal.note + ' · grip ' + Math.round(pal.grip * 100) + '%'
         : '☀ ' + circuit.tag + ' · ' + (race.menuReverse ? '◀ reverse' : 'forward ▶'),
-      r.x + r.w / 2, r.y + r.h - 13, 15,
+      r.x + r.w / 2, r.y + r.h - 13, 13.5,
       dark ? '#ffd9a0' : '#6b3410');
   });
   // Reverse toggle: every card above flips direction with it.
