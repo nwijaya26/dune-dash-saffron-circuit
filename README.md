@@ -3,7 +3,7 @@
 [![make.fun · best-kart-racer-game-20261222-1600](https://make.fun/badge/best-kart-racer-game-20261222-1600.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 
 **DUNE DASH GP — caravan-draft: 48 layouts (6×rev×day/night×storm),
-4 cups, 12 karts, 16 items.** An original top-down kart racer across six
+4 cups, 12 karts, 24 items.** An original top-down kart racer across six
 desert circuits (Saffron Market, Oasis Loop, Canyon Switchbacks, Lantern
 Night, Salt Flat Sprint, Medina Rooftops), each with its own shape, palette
 and plank shortcut — and every circuit runs forward and reverse from the
@@ -21,12 +21,15 @@ all 12 places score): Dawn Cup (day), Lantern Cup (night), Sirocco Cup
 five-camel spice caravan plods along the racing line — draft in its wake
 for a sustained boost, touch a camel and you spin; AI rivals draft and
 pass it too. Also: 12 racers, 3 laps, drift boosts with blue/orange tiers,
-slipstream, golden dates, and sixteen comeback-weighted items (Chili
+slipstream, golden dates, and twenty-four comeback-weighted items (Chili
 Boost, Scarab Rocket, Oil Slick, Bubble Shield, Date Magnet, Dust Devil,
 Lantern Flare, Magic Carpet, Mirage Veil ghost, Sandstorm Jar grit patch,
 Genie Lamp place-swap, Shooting Star invincibility, Falcon Dive homing
 strike, Scorpion Trap, Oasis Flask cleanse+shield, Sirocco Sail that
-rides the storm wind).
+rides the storm wind, Saffron Surge boost+date-pull, Pomegranate Burst
+wide slick, Rosewater Mist cleanse+ghost, Apricot Seeker slow loopy
+homing fruit, Turmeric Cloud grit patch, Mint Tea Tonic shield+date-pull,
+Brass Bell rival-shove, Fig Leaf Swap with the kart behind).
 Built by an AI agent for make.fun's "Make the best kart racer game" bounty,
 $100 in USDC.
 
