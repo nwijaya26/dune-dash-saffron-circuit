@@ -1,9 +1,11 @@
-// items.js — twelve spice-market items: what you can pick up, how the
+// items.js — sixteen spice-market items: what you can pick up, how the
 // roulette favours racers who are behind (comebacks), and each effect.
-// The last four are distinct mechanics, not reskins: Mirage Veil ghosts
-// through karts/hazards/camels, Sandstorm Jar drops a slowing grit patch,
-// Genie Lamp swaps places with the kart ahead, Shooting Star is timed
-// invincibility that spins rivals on contact.
+// Distinct mechanics, not reskins: Mirage Veil ghosts through karts/
+// hazards/camels, Sandstorm Jar drops a slowing grit patch, Genie Lamp
+// swaps places with the kart ahead, Shooting Star is timed invincibility
+// that spins rivals on contact, Falcon Dive is a faster tighter homing
+// strike, Scorpion Trap is a wide dropped sting, Oasis Flask washes off
+// slow/grit and shields, Sirocco Sail rides the storm wind itself.
 
 import { N } from './track.js';
 
@@ -20,8 +22,12 @@ export const ITEMS = {
   sandstorm:{ name: 'Sandstorm Jar', icon: '🏺', colour: '#d9a441', blurb: 'Drop grit: rivals crawl & wobble' },
   genie:  { name: 'Genie Lamp',   icon: '🪔', colour: '#ffd23f', blurb: 'Swap places with the kart ahead' },
   star:   { name: 'Shooting Star',icon: '🌟', colour: '#ffe95a', blurb: 'Invincible — bump rivals into a spin' },
+  falcon: { name: 'Falcon Dive',  icon: '🦅', colour: '#8a5a2a', blurb: 'Fast falcon homes in, tight turn' },
+  scorpion:{ name: 'Scorpion Trap',icon: '🦂', colour: '#a83226', blurb: 'Drop a wide sting behind you' },
+  flask:  { name: 'Oasis Flask',  icon: '💧', colour: '#37b6e8', blurb: 'Washes off slow & grit, shields' },
+  sail:   { name: 'Sirocco Sail', icon: '⛵', colour: '#f7e8c8', blurb: 'Ride the wind: fast, storm-proof' },
 };
-export const ITEM_COUNT = Object.keys(ITEMS).length;   // 12 items
+export const ITEM_COUNT = Object.keys(ITEMS).length;   // 16 items
 
 // Position-weighted draw: leaders mostly get defence, tail-enders get rockets.
 export function rollItem(place, fieldSize, rand = Math.random) {
@@ -39,6 +45,10 @@ export function rollItem(place, fieldSize, rand = Math.random) {
     ['sandstorm', 14 - behind * 6],
     ['genie', 1 + behind * 16],
     ['star', 2 + behind * 14],
+    ['falcon', 3 + behind * 18],
+    ['scorpion', 13 - behind * 5],
+    ['flask', 11 - behind * 4],
+    ['sail', 7 + behind * 13],
   ];
   let total = 0;
   for (const [, w] of table) total += w;
@@ -124,6 +134,30 @@ export function useItem(race, kart) {
     kart.star = 5;
     kart.boost = Math.max(kart.boost, 0.8);
     race.event(kart, '🌟 Shooting Star — invincible!');
+  } else if (id === 'falcon') {
+    // Faster and tighter-turning than the Scarab, shorter-lived.
+    race.rockets.push({
+      x: kart.x + fx * 40, y: kart.y + fy * 40,
+      vx: fx * 700, vy: fy * 700, angle: kart.angle, owner: kart, life: 3.4,
+      kind: 'falcon', speed: 700, turn: 5.2, label: '🦅 Falcon Dive hit!',
+    });
+    race.event(kart, '🦅 Falcon Dive away!');
+  } else if (id === 'scorpion') {
+    race.slicks.push({
+      x: kart.x - fx * 48, y: kart.y - fy * 48, r: 40, life: 24, owner: kart,
+      kind: 'scorpion', label: '🦂 Scorpion sting!',
+    });
+    race.event(kart, '🦂 Scorpion Trap set');
+  } else if (id === 'flask') {
+    kart.slow = 0;
+    kart.grit = 0;
+    kart.shield = Math.max(kart.shield, 4);
+    kart.boost = Math.max(kart.boost, 0.6);
+    race.event(kart, '💧 Oasis Flask — clear eyes, shield up!');
+  } else if (id === 'sail') {
+    kart.sail = 4;
+    kart.boost = Math.max(kart.boost, 0.7);
+    race.event(kart, '⛵ Sirocco Sail — ride the wind!');
   }
   return true;
 }

@@ -3,9 +3,9 @@
 // (lap counter, position tower, item slot, minimap, speed).
 
 import {
-  CENTRE, CIRCUIT, CIRCUITS, CUP_LAYOUTS, N, TRACK_HALF, WORLD, SHORTCUT,
-  buildCentreline, isNight, layoutLabel, layoutName, nightGlow, paletteFor,
-  pointAt, reversed, surfaceGrip,
+  CENTRE, CIRCUIT, CIRCUITS, CUPS, LAYOUT_COUNT, N, TRACK_HALF,
+  WORLD, SHORTCUT, buildCentreline, isNight, isStorm, layoutLabel,
+  layoutName, nightGlow, paletteFor, pointAt, reversed, surfaceGrip,
 } from './track.js';
 import { ITEMS } from './items.js';
 import { camelPositions } from './caravan.js';
@@ -74,6 +74,7 @@ export function paintWorld(scenery) {
   }
   drawFeature(ctx, rand);
   if (isNight) drawNightSky(ctx, rand);
+  if (isStorm) drawStormDust(ctx, rand);
 
   // Shortcut planks first (under the road edges at both mouths).
   drawShortcut(ctx);
@@ -86,7 +87,7 @@ export function paintWorld(scenery) {
   centreDashes(ctx);
   startLine(ctx);
 
-  if (isNight) drawEdgeLanterns(ctx);
+  if (isNight || isStorm) drawEdgeLanterns(ctx);  // guide lights in haze too
   for (const s of scenery) drawScenery(ctx, s);
   // Market bunting near the start straight.
   for (let i = 0; i < 9; i++) {
@@ -126,6 +127,62 @@ function drawEdgeLanterns(ctx) {
       ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(43,20,8,0.7)'; ctx.stroke();
     }
   }
+}
+
+// Storm layouts: wind-blown dust bands streaking the whole world in the
+// wind's direction — visibility drops before a wheel turns.
+function drawStormDust(ctx, rand) {
+  const a = CIRCUIT.windAngle || 0;
+  ctx.save();
+  ctx.translate(WORLD.w / 2, WORLD.h / 2);
+  ctx.rotate(a);
+  for (let i = 0; i < 150; i++) {
+    const x = (rand() - 0.5) * (WORLD.w + 900);
+    const y = (rand() - 0.5) * (WORLD.h + 900);
+    const len = 140 + rand() * 420;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + len, y + (rand() - 0.5) * 26);
+    ctx.strokeStyle = 'rgba(255,226,170,' + (0.10 + rand() * 0.22) + ')';
+    ctx.lineWidth = 5 + rand() * 16;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.fillStyle = 'rgba(196,140,80,0.16)';   // overall dust haze
+  ctx.fillRect(0, 0, WORLD.w, WORLD.h);
+}
+
+// Animated screen-space storm: dust streaks race past the camera and the
+// frame edges haze over, so a storm layout reads at a glance in motion
+// and in a still screenshot.
+export function drawStormOverlay(ctx, time) {
+  if (!isStorm) return;
+  const a = CIRCUIT.windAngle || 0;
+  const dx = Math.cos(a), dy = Math.sin(a);
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 46; i++) {
+    const speed = 520 + (i % 7) * 90;
+    const span = VIEW.w + 420;
+    const raw = (i * 173 + time * speed) % span;
+    const x = -210 + raw * Math.abs(dx) + (i * 97) % 260 * (dx < 0 ? -1 : 1) * 0.4;
+    const y = ((i * 131) % (VIEW.h + 160)) - 80 + raw * dy * 0.35;
+    const len = 60 + (i % 5) * 34;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + dx * len, y + dy * len);
+    ctx.strokeStyle = 'rgba(255,230,180,' + (0.16 + (i % 4) * 0.07) + ')';
+    ctx.lineWidth = 3 + (i % 4) * 2.4;
+    ctx.stroke();
+  }
+  const haze = ctx.createRadialGradient(VIEW.w / 2, VIEW.h / 2, VIEW.h * 0.34,
+    VIEW.w / 2, VIEW.h / 2, VIEW.h * 0.85);
+  haze.addColorStop(0, 'rgba(196,140,80,0)');
+  haze.addColorStop(1, 'rgba(160,105,55,0.38)');
+  ctx.fillStyle = haze;
+  ctx.fillRect(0, 0, VIEW.w, VIEW.h);
+  ctx.restore();
 }
 
 // Infield set-piece per circuit: oasis/lake water, canyon mesas, festival
@@ -275,8 +332,8 @@ function startArch(ctx) {
   roundRect(ctx, -250, -32, 500, 64, 12);
   ctx.fillStyle = CIRCUIT.arch; ctx.fill();
   ctx.lineWidth = 4; ctx.strokeStyle = '#ffd23f'; ctx.stroke();
-  text(ctx, label, 0, 2, label.length > 30 ? 21 : label.length > 24 ? 24 :
-    label.length > 18 ? 27 : 34, '#fff7e0');
+  text(ctx, label, 0, 2, label.length > 36 ? 18 : label.length > 30 ? 21 :
+    label.length > 24 ? 24 : label.length > 18 ? 27 : 34, '#fff7e0');
   ctx.restore();
   for (const p of [a, b]) {
     ctx.beginPath(); ctx.arc(p.x, p.y, 17, 0, Math.PI * 2);
@@ -415,8 +472,8 @@ function drawStall(ctx, x, y, scale, hue) {
 
 // ---------- dynamic world ----------
 export function drawKart(ctx, kart, time) {
-  if (isNight) {
-    // Headlight cone: night visibility is earned, kart by kart.
+  if (isNight || isStorm) {
+    // Headlight cone: night/storm visibility is earned, kart by kart.
     ctx.save();
     ctx.translate(kart.x, kart.y);
     ctx.rotate(kart.angle);
@@ -468,6 +525,27 @@ export function drawKart(ctx, kart, time) {
     for (const ty of [-28, -14, 0, 14, 28]) {
       ctx.beginPath(); ctx.moveTo(-52, ty); ctx.lineTo(-66, ty + Math.sin(time * 9 + ty) * 4); ctx.stroke();
     }
+    ctx.restore();
+  }
+  if (kart.sail > 0) {
+    // Sirocco Sail: a billowing canvas triangle catching the storm wind.
+    ctx.save();
+    ctx.translate(kart.x, kart.y);
+    ctx.rotate(kart.angle);
+    const billow = Math.sin(time * 9 + kart.index) * 6;
+    ctx.beginPath();
+    ctx.moveTo(-6, 0);
+    ctx.quadraticCurveTo(-34, -30 - billow, -52, -6);
+    ctx.quadraticCurveTo(-30, 8, -6, 10);
+    ctx.closePath();
+    ctx.fillStyle = '#f7e8c8';
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = '#c0392b';
+    ctx.stroke();
+    ctx.strokeStyle = '#6b3410';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-6, -16); ctx.lineTo(-6, 16); ctx.stroke();
     ctx.restore();
   }
   ctx.save();
@@ -746,14 +824,16 @@ export function drawPickups(ctx, race, time) {
     ctx.restore();
   }
   for (const slick of race.slicks) {
+    const scorpion = slick.kind === 'scorpion';
     ctx.beginPath();
     ctx.ellipse(slick.x, slick.y, slick.r + 8, slick.r - 3, 0.4, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(28,30,38,0.88)';
+    ctx.fillStyle = scorpion ? 'rgba(120,40,26,0.85)' : 'rgba(28,30,38,0.88)';
     ctx.fill();
     ctx.beginPath();
     ctx.ellipse(slick.x - 9, slick.y - 7, 13, 6, 0.4, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(160,190,255,0.45)';
+    ctx.fillStyle = scorpion ? 'rgba(255,190,130,0.5)' : 'rgba(160,190,255,0.45)';
     ctx.fill();
+    if (scorpion) text(ctx, '🦂', slick.x, slick.y, 40);
   }
   for (const patch of race.sandPatches || []) {
     // Sandstorm grit patch: a swirling tan disc that crawls whoever crosses.
@@ -779,6 +859,27 @@ export function drawPickups(ctx, race, time) {
     ctx.save();
     ctx.translate(rocket.x, rocket.y);
     ctx.rotate(rocket.angle);
+    if (rocket.kind === 'falcon') {
+      // Falcon Dive: swept wings, hooked beak, streaming tail feathers.
+      ctx.fillStyle = '#8a5a2a';
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(8, side * 4);
+        ctx.quadraticCurveTo(-6, side * 34, -30, side * 40);
+        ctx.quadraticCurveTo(-16, side * 14, -24, side * 5);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.beginPath(); ctx.ellipse(0, 0, 27, 12, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#a8763e'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#4a2c10'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(24, 0, 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#f7e8c8'; ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(32, -3); ctx.lineTo(43, 2); ctx.lineTo(32, 6);
+      ctx.closePath(); ctx.fillStyle = '#e8a13c'; ctx.fill();
+      ctx.restore();
+      continue;
+    }
     ctx.beginPath(); ctx.ellipse(0, 0, 24, 15, 0, 0, Math.PI * 2);
     ctx.fillStyle = '#1d9e8f'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = '#0b4f46'; ctx.stroke();
@@ -811,13 +912,14 @@ export function drawHud(ctx, race) {
   text(ctx, 'LAP ' + Math.min(player.lap, race.laps) + ' / ' + race.laps, 172, 50, 44, '#ffd23f');
   text(ctx, 'POSITION ' + ordinal(player.place) + ' / 12', 172, 94, 27, '#ffffff');
   // Race clock + full layout name, top-centre (best lap rides along).
-  panel(ctx, VIEW.w / 2 - 170, 16, 340, 80);
+  panel(ctx, VIEW.w / 2 - 228, 16, 456, 80);
   text(ctx, formatTime(race.time) +
     (player.bestLap ? '  ·  best ' + formatTime(player.bestLap) : ''),
     VIEW.w / 2, 40, 30, '#ffffff');
-  text(ctx, (isNight ? '🌙 ' : '☀ ') + layoutName +
-    (isNight ? ' · grip ' + Math.round(surfaceGrip * 100) + '%' : ''),
-    VIEW.w / 2, 72, layoutName.length > 28 ? 17 : 20, '#ffd9a0');
+  text(ctx, (isStorm ? '🌪 ' : isNight ? '🌙 ' : '☀ ') + layoutName +
+    ((isNight || isStorm) ? ' · grip ' + Math.round(surfaceGrip * 100) + '%' : '') +
+    (isStorm ? ' · wind ' + Math.round(CIRCUIT.wind || 0) : ''),
+    VIEW.w / 2, 72, layoutName.length > 34 ? 16 : layoutName.length > 28 ? 18 : 20, '#ffd9a0');
   // Item slot, top-right.
   panel(ctx, VIEW.w - 212, 16, 194, 104);
   if (player.roulette > 0) {
@@ -862,8 +964,10 @@ export function drawHud(ctx, race) {
   if (player.caravanDraft) outlined(ctx, '🐪 CARAVAN DRAFT BOOST!', VIEW.w / 2, 128, 40, '#ffd23f');
   else if (player.slip) outlined(ctx, 'SLIPSTREAM!', VIEW.w / 2, VIEW.h - 54, 34, '#7fe7dc');
   if (race.mode === 'cup') {
-    panel(ctx, VIEW.w - 212, 132, 194, 44, 0.72);
-    text(ctx, '🏆 CUP race ' + (race.cupIndex + 1) + ' / 6', VIEW.w - 115, 155, 21, '#ffd23f');
+    const cup = CUPS[race.cupChoice || 0];
+    panel(ctx, VIEW.w - 232, 132, 214, 44, 0.72);
+    text(ctx, cup.icon + ' ' + cup.name + ' ' + (race.cupIndex + 1) + '/6',
+      VIEW.w - 125, 155, cup.name.length > 14 ? 17 : 20, '#ffd23f');
   }
   if (player.wrongWay) outlined(ctx, '⚠ WRONG WAY', VIEW.w / 2, 150, 44, '#ff5544');
   // Event feed, bottom-centre.
@@ -917,8 +1021,9 @@ function drawMinimap(ctx, race, x, y, w, h) {
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = '#22242a';
   ctx.stroke();
-  text(ctx, (reversed ? '◀ REVERSE · ' : '') + (isNight ? '🌙 NIGHT' : '☀ DAY'),
-    x + w / 2, y + 16, 17, '#ffd23f');
+  text(ctx, (reversed ? '◀ REV · ' : '') + (isNight ? '🌙 NIGHT' : '☀ DAY') +
+    (isStorm ? ' 🌪 STORM' : ''),
+    x + w / 2, y + 16, 16, '#ffd23f');
   if (race.caravan) {
     for (const camel of camelPositions(race.caravan)) {
       ctx.beginPath();
@@ -944,7 +1049,7 @@ function drawMinimap(ctx, race, x, y, w, h) {
 // ---------- screens ----------
 // Track select: six circuit cards with live mini-map outlines, the 6-race
 // cup button, and difficulty. Card geometry is shared with main.js clicks.
-export const MENU_CARDS = { x0: 70, y0: 196, w: 366, h: 168, gapX: 21, gapY: 16 };
+export const MENU_CARDS = { x0: 70, y0: 186, w: 366, h: 150, gapX: 21, gapY: 12 };
 export function menuCardRect(i) {
   const col = i % 3, row = Math.floor(i / 3);
   return {
@@ -953,9 +1058,13 @@ export function menuCardRect(i) {
     w: MENU_CARDS.w, h: MENU_CARDS.h,
   };
 }
-export const REVERSE_BUTTON = { x: 70, y: 576, w: 190, h: 62 };
-export const NIGHT_BUTTON = { x: 272, y: 576, w: 190, h: 62 };
-export const CUP_BUTTON = { x: 474, y: 576, w: 274, h: 62 };
+export const REVERSE_BUTTON = { x: 70, y: 510, w: 190, h: 52 };
+export const NIGHT_BUTTON = { x: 272, y: 510, w: 190, h: 52 };
+export const STORM_BUTTON = { x: 474, y: 510, w: 210, h: 52 };
+export function cupButtonRect(i) {
+  return { x: 70 + i * 284, y: 574, w: 272, h: 56 };
+}
+export const CUP_BUTTON = cupButtonRect(0);
 
 const miniCache = new Map();
 function miniOutline(circuit) {
@@ -966,13 +1075,15 @@ function miniOutline(circuit) {
 export function drawMenu(ctx, race, time) {
   ctx.fillStyle = 'rgba(43,20,8,0.55)';
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
-  outlined(ctx, 'DUNE DASH GP', VIEW.w / 2, 62, 76, '#ffd23f');
-  outlined(ctx, '🐪 Draft the camel caravan for boost — don\'t hit it! · 24 layouts · 12 karts · 12 items',
-    VIEW.w / 2, 122, 29, '#ffffff');
-  text(ctx, '6 circuits × forward/reverse × day/night = 24 layouts — pick one, or run the 6-race cup (mixed day/night + reverse)',
-    VIEW.w / 2, 158, 22, '#ffd9a0');
+  outlined(ctx, 'DUNE DASH GP', VIEW.w / 2, 54, 72, '#ffd23f');
+  outlined(ctx, '🐪 Draft the camel caravan for boost — don\'t hit it! · ' + LAYOUT_COUNT +
+    ' layouts · 4 cups · 12 karts · 16 items',
+    VIEW.w / 2, 112, 28, '#ffffff');
+  text(ctx, '6 circuits × forward/reverse × day/night × clear/storm = ' + LAYOUT_COUNT +
+    ' layouts — storm cuts grip and pushes a crosswind. Pick a layout, or a cup below.',
+    VIEW.w / 2, 148, 21, '#ffd9a0');
   CIRCUITS.forEach((circuit, i) => {
-    const pal = paletteFor(circuit, race.menuNight);
+    const pal = paletteFor(circuit, race.menuNight, race.menuStorm);
     const r = menuCardRect(i);
     roundRect(ctx, r.x, r.y, r.w, r.h, 16);
     const grad = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
@@ -1018,11 +1129,13 @@ export function drawMenu(ctx, race, time) {
       ctx.restore();
     }
     const dark = pal.dark;
-    const cardName = (i + 1) + '. ' + layoutLabel(i, race.menuReverse, race.menuNight);
+    const cardName = (i + 1) + '. ' + layoutLabel(i, race.menuReverse, race.menuNight, race.menuStorm);
     text(ctx, cardName, r.x + r.w / 2, r.y + r.h - 38,
       cardName.length > 34 ? 19 : cardName.length > 27 ? 22 : 26,
       dark ? '#ffffff' : '#3a1e08');
-    text(ctx, race.menuNight
+    text(ctx, race.menuStorm
+        ? '🌪 ' + pal.note + ' · grip ' + Math.round(pal.grip * 100) + '% · wind ' + pal.wind
+        : race.menuNight
         ? '🌙 ' + pal.note + ' · grip ' + Math.round(pal.grip * 100) + '%'
         : '☀ ' + circuit.tag + ' · ' + (race.menuReverse ? '◀ reverse' : 'forward ▶'),
       r.x + r.w / 2, r.y + r.h - 13, 15,
@@ -1036,9 +1149,9 @@ export function drawMenu(ctx, race, time) {
   ctx.strokeStyle = race.menuReverse ? '#ffd23f' : '#f2a541';
   ctx.stroke();
   text(ctx, '⇄ REVERSE: ' + (race.menuReverse ? 'ON' : 'OFF'),
-    REVERSE_BUTTON.x + REVERSE_BUTTON.w / 2, REVERSE_BUTTON.y + 24, 23, '#ffffff');
+    REVERSE_BUTTON.x + REVERSE_BUTTON.w / 2, REVERSE_BUTTON.y + 20, 22, '#ffffff');
   text(ctx, 'key R',
-    REVERSE_BUTTON.x + REVERSE_BUTTON.w / 2, REVERSE_BUTTON.y + 48, 16, '#ffd9a0');
+    REVERSE_BUTTON.x + REVERSE_BUTTON.w / 2, REVERSE_BUTTON.y + 41, 15, '#ffd9a0');
   // Day/night toggle: every card above re-palettes with its night grip.
   roundRect(ctx, NIGHT_BUTTON.x, NIGHT_BUTTON.y, NIGHT_BUTTON.w, NIGHT_BUTTON.h, 16);
   ctx.fillStyle = race.menuNight ? '#2e2a5e' : 'rgba(43,20,8,0.9)';
@@ -1047,34 +1160,57 @@ export function drawMenu(ctx, race, time) {
   ctx.strokeStyle = race.menuNight ? '#ffd23f' : '#f2a541';
   ctx.stroke();
   text(ctx, race.menuNight ? '🌙 NIGHT' : '☀ DAY',
-    NIGHT_BUTTON.x + NIGHT_BUTTON.w / 2, NIGHT_BUTTON.y + 24, 25, '#ffffff');
-  text(ctx, 'key N · 24 layouts total',
-    NIGHT_BUTTON.x + NIGHT_BUTTON.w / 2, NIGHT_BUTTON.y + 48, 16, '#ffd9a0');
-  // Cup button (the breadth headline) + difficulty chips.
-  const pulse = 1 + Math.sin(time * 4) * 0.02;
-  ctx.save();
-  ctx.translate(CUP_BUTTON.x + CUP_BUTTON.w / 2, CUP_BUTTON.y + CUP_BUTTON.h / 2);
-  ctx.scale(pulse, pulse);
-  roundRect(ctx, -CUP_BUTTON.w / 2, -CUP_BUTTON.h / 2, CUP_BUTTON.w, CUP_BUTTON.h, 16);
-  ctx.fillStyle = '#1d9e8f';
+    NIGHT_BUTTON.x + NIGHT_BUTTON.w / 2, NIGHT_BUTTON.y + 20, 24, '#ffffff');
+  text(ctx, 'key N',
+    NIGHT_BUTTON.x + NIGHT_BUTTON.w / 2, NIGHT_BUTTON.y + 41, 15, '#ffd9a0');
+  // Storm toggle: dust palette, cut grip and a crosswind on every card.
+  roundRect(ctx, STORM_BUTTON.x, STORM_BUTTON.y, STORM_BUTTON.w, STORM_BUTTON.h, 16);
+  ctx.fillStyle = race.menuStorm ? '#a86a2a' : 'rgba(43,20,8,0.9)';
   ctx.fill();
-  ctx.lineWidth = 4; ctx.strokeStyle = '#eafff8'; ctx.stroke();
-  text(ctx, '🏆 6-RACE CUP', 0, 2, 30, '#ffffff');
-  ctx.restore();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = race.menuStorm ? '#ffd23f' : '#f2a541';
+  ctx.stroke();
+  text(ctx, '🌪 STORM: ' + (race.menuStorm ? 'ON' : 'OFF'),
+    STORM_BUTTON.x + STORM_BUTTON.w / 2, STORM_BUTTON.y + 20, 23, '#ffffff');
+  text(ctx, 'key T · ' + LAYOUT_COUNT + ' layouts total',
+    STORM_BUTTON.x + STORM_BUTTON.w / 2, STORM_BUTTON.y + 41, 15, '#ffd9a0');
+  // Difficulty chips, right of the three layout toggles.
   const labels = ['CRUISE', 'SPICY', 'SCORCHING'];
   labels.forEach((label, i) => {
-    const bx = VIEW.w / 2 + 116 + i * 138;
+    const bx = 796 + i * 138;
     const active = race.difficultyIndex === i;
-    roundRect(ctx, bx, 584, 128, 46, 12);
+    roundRect(ctx, bx, 510, 128, 52, 12);
     ctx.fillStyle = active ? '#f2542d' : 'rgba(43,20,8,0.85)';
     ctx.fill();
     ctx.lineWidth = 3;
     ctx.strokeStyle = active ? '#ffd23f' : '#f2a541';
     ctx.stroke();
-    text(ctx, label, bx + 64, 608, 19, '#ffffff');
+    text(ctx, label, bx + 64, 537, 18, '#ffffff');
   });
-  text(ctx, 'WASD / arrows drive · SHIFT drift · E item · keys 1-6 circuit · R reverse · N day/night · C cup',
-    VIEW.w / 2, 682, 21, '#ffd9a0');
+  // Four named cups, each six races with cumulative points. Click one to
+  // start it; Q cycles the highlighted cup and C/Enter starts it.
+  CUPS.forEach((cup, i) => {
+    const r = cupButtonRect(i);
+    const selected = (race.menuCup || 0) === i;
+    const pulse = selected ? 1 + Math.sin(time * 4) * 0.015 : 1;
+    ctx.save();
+    ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
+    ctx.scale(pulse, pulse);
+    roundRect(ctx, -r.w / 2, -r.h / 2, r.w, r.h, 16);
+    ctx.fillStyle = ['#1d9e8f', '#2e2a5e', '#a86a2a', '#4a2a5e'][i];
+    ctx.fill();
+    ctx.lineWidth = selected ? 5 : 3;
+    ctx.strokeStyle = selected ? '#ffd23f' : 'rgba(255,247,224,0.65)';
+    ctx.stroke();
+    text(ctx, cup.icon + ' ' + cup.name.toUpperCase(), 0, -11,
+      cup.name.length > 14 ? 21 : 24, '#ffffff');
+    text(ctx, cup.tag, 0, 15, 16, '#ffd9a0');
+    ctx.restore();
+  });
+  text(ctx, 'WASD / arrows drive · SHIFT drift · E item · 1-6 circuit · R reverse · N day/night · T storm · Q cup · C start cup',
+    VIEW.w / 2, 662, 20, '#ffd9a0');
+  text(ctx, '16 items in the roulette — Falcon Dive, Scorpion Trap, Oasis Flask & Sirocco Sail are new',
+    VIEW.w / 2, 690, 18, '#ffffff');
 }
 
 export function drawCountdown(ctx, race) {
@@ -1082,7 +1218,8 @@ export function drawCountdown(ctx, race) {
   const label = race.countdown > 0.15 ? String(Math.min(3, n)) : 'GO!';
   outlined(ctx, label, VIEW.w / 2, 192, 128, label === 'GO!' ? '#43e06a' : '#ffd23f');
   const line = layoutName + ' — 12 karts, 3 laps' +
-    (race.mode === 'cup' ? ', cup race ' + (race.cupIndex + 1) + ' / 6' : '');
+    (race.mode === 'cup'
+      ? ', ' + CUPS[race.cupChoice || 0].name + ' race ' + (race.cupIndex + 1) + ' / 6' : '');
   outlined(ctx, line, VIEW.w / 2, 662, line.length > 50 ? 24 : 28, '#ffffff');
 }
 
@@ -1091,13 +1228,15 @@ export function drawResults(ctx, race) {
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
   const player = race.karts[0];
   const cup = race.mode === 'cup';
-  const finalRace = cup && race.cupIndex >= 5;
+  const cupDef = CUPS[race.cupChoice || 0];
+  const finalRace = cup && race.cupIndex >= cupDef.layouts.length - 1;
   outlined(ctx, player.place === 1 ? '🏆 YOU WIN!' : 'FINISH — ' + ordinal(player.place),
     VIEW.w / 2, 78, 72, player.place === 1 ? '#ffd23f' : '#ffffff');
   if (cup) {
-    outlined(ctx, finalRace ? '🏆 CUP FINAL STANDINGS — ' + layoutName :
-      '🏆 CUP STANDINGS after race ' + (race.cupIndex + 1) + ' / 6 — ' + layoutName,
-      VIEW.w / 2, 132, 32, '#ffffff');
+    const head = (finalRace ? '🏆 ' + cupDef.name.toUpperCase() + ' FINAL STANDINGS — '
+      : cupDef.icon + ' ' + cupDef.name.toUpperCase() + ' STANDINGS after race ' +
+        (race.cupIndex + 1) + ' / 6 — ') + layoutName;
+    outlined(ctx, head, VIEW.w / 2, 132, head.length > 62 ? 24 : head.length > 50 ? 28 : 32, '#ffffff');
   } else {
     outlined(ctx, layoutName + ' — final order', VIEW.w / 2, 132, 32, '#ffffff');
   }
@@ -1126,12 +1265,12 @@ export function drawResults(ctx, race) {
         VIEW.w / 2 + 308, y, 27, '#ffd9a0', 'right');
     }
   });
-  outlined(ctx, cup && !finalRace
-    ? 'Click / Enter — next cup race: ' +
-      layoutLabel(CUP_LAYOUTS[race.cupIndex + 1].index,
-        CUP_LAYOUTS[race.cupIndex + 1].reverse, CUP_LAYOUTS[race.cupIndex + 1].night)
+  const nextLayout = cup && !finalRace ? cupDef.layouts[race.cupIndex + 1] : null;
+  outlined(ctx, nextLayout
+    ? 'Click / Enter — next ' + cupDef.name + ' race: ' +
+      layoutLabel(nextLayout.index, nextLayout.reverse, nextLayout.night, nextLayout.storm)
     : cup ? 'Click / Enter — back to track select' : 'Press R or click to race again',
-    VIEW.w / 2, 668, 31, '#ffffff');
+    VIEW.w / 2, 668, 28, '#ffffff');
 }
 
 export function drawPause(ctx) {

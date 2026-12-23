@@ -1,10 +1,15 @@
-// track.js — six desert circuits, one shared spline engine, 24 layouts:
+// track.js — six desert circuits, one shared spline engine, 48 layouts:
 // every circuit runs forward/reverse (same start line, opposite direction,
-// shortcut mouth swapped) by day and by night. Night is not a label: each
-// circuit has its own night palette, lantern glow and surface grip (dew-
-// slick market 94%, cold canyon rock 92%, moonlit salt 98%...), and the
-// grip feeds steering, slide and AI corner pace. setCircuit() swaps the
-// live centreline + palette that physics, AI, caravan and rendering read.
+// shortcut mouth swapped) by day and by night, in clear weather or storm.
+// Night and storm are not labels: night swaps palette, lantern glow and
+// surface grip (dew-slick market 94%, cold canyon rock 92%...); storm swaps
+// in a dust-hazed palette, cuts grip again (x0.88-0.93) and adds a real
+// crosswind vector per circuit that pushes every kart and that the AI
+// aims upwind against. Grip + wind feed steering, slide and AI corner
+// pace. setCircuit() swaps the live centreline + palette that physics,
+// AI, caravan and rendering read. Four named 6-race cups (CUPS) mix the
+// layout axes: Dawn (day), Lantern (night), Sirocco (storm day) and
+// Midnight Storm (storm night).
 
 export const WORLD = { w: 2700, h: 2000 };
 export const TRACK_HALF = 96;          // half the road width, world px
@@ -31,6 +36,11 @@ export const CIRCUITS = [
       edge: '#14112e', kerb: '#f2a541', arch: '#7a2a4a', ripple: 'rgba(255,190,90,0.25)',
       grip: 0.94, glow: '#ffb347', dark: true, note: 'lantern market, dew-slick',
     },
+    storm: {
+      ground: ['#c98a4a', '#b87a3e', '#9e6530'], road: '#7a5636', roadHi: '#87643f',
+      edge: '#5d3a1a', kerb: '#ffd23f', arch: '#8a3b12', ripple: 'rgba(255,220,160,0.35)',
+      gripFactor: 0.90, wind: 78, windAngle: -0.6, dark: true, note: 'sandstorm, crosswind gusts',
+    },
   },
   {
     id: 'oasis', name: 'Oasis Loop', tag: 'palm ring, fast sweepers',
@@ -47,6 +57,11 @@ export const CIRCUITS = [
       ground: ['#123c3a', '#0e2f33', '#0a2428'], road: '#3d4a5e', roadHi: '#48576c',
       edge: '#07181c', kerb: '#37e0c8', arch: '#0f5e56', ripple: 'rgba(120,255,230,0.20)',
       grip: 0.96, glow: '#7fe7dc', dark: true, note: 'moonlit palms, damp grass',
+    },
+    storm: {
+      ground: ['#7a8a5e', '#687a4e', '#54653e'], road: '#5e5a42', roadHi: '#6c684c',
+      edge: '#37402a', kerb: '#bfffe8', arch: '#2a5e56', ripple: 'rgba(220,255,230,0.30)',
+      gripFactor: 0.92, wind: 64, windAngle: 2.4, dark: true, note: 'storm squall off the lake',
     },
   },
   {
@@ -65,6 +80,11 @@ export const CIRCUITS = [
       ground: ['#3a2340', '#2e1b36', '#22142a'], road: '#54405e', roadHi: '#624c6e',
       edge: '#180d20', kerb: '#ff8c5a', arch: '#5e2a3a', ripple: 'rgba(255,150,90,0.22)',
       grip: 0.92, glow: '#ff9a5a', dark: true, note: 'cold rock, least grip',
+    },
+    storm: {
+      ground: ['#a86a44', '#8f5634', '#754426'], road: '#64402c', roadHi: '#724a34',
+      edge: '#452613', kerb: '#ffe95a', arch: '#6e2a0e', ripple: 'rgba(255,210,150,0.32)',
+      gripFactor: 0.88, wind: 92, windAngle: 0.9, dark: true, note: 'canyon funnel wind, worst grip',
     },
   },
   {
@@ -89,6 +109,11 @@ export const CIRCUITS = [
       edge: '#0d0b22', kerb: '#ffd23f', arch: '#7a2a4a', ripple: 'rgba(160,150,255,0.25)',
       grip: 0.97, glow: '#ffd23f', dark: true, note: 'full festival, home turf',
     },
+    storm: {
+      ground: ['#6e5a7a', '#5c4a6a', '#4a3a58'], road: '#4e4258', roadHi: '#5a4e66',
+      edge: '#2e2438', kerb: '#ffd23f', arch: '#7a2a4a', ripple: 'rgba(255,220,180,0.30)',
+      gripFactor: 0.91, wind: 70, windAngle: -2.2, dark: true, note: 'lanterns swinging in the storm',
+    },
   },
   {
     id: 'salt', name: 'Salt Flat Sprint', tag: 'flat out, nowhere to hide',
@@ -105,6 +130,11 @@ export const CIRCUITS = [
       ground: ['#a8b8d8', '#93a6cc', '#7e92bc'], road: '#5e6a8a', roadHi: '#6c7a9c',
       edge: '#3a4460', kerb: '#7fe7ff', arch: '#2a4a7e', ripple: 'rgba(255,255,255,0.40)',
       grip: 0.98, glow: '#bfe8ff', dark: false, note: 'moonlit salt, bright & grippy',
+    },
+    storm: {
+      ground: ['#d8c9a3', '#c9b78d', '#b3a075'], road: '#8f7d58', roadHi: '#9d8b64',
+      edge: '#665636', kerb: '#37b6e8', arch: '#2a5e7e', ripple: 'rgba(255,255,255,0.45)',
+      gripFactor: 0.93, wind: 98, windAngle: 3.0, dark: false, note: 'salt-dust whiteout, strongest wind',
     },
   },
   {
@@ -123,6 +153,11 @@ export const CIRCUITS = [
       ground: ['#33244d', '#2a1c42', '#1f1433'], road: '#4e3a5e', roadHi: '#5c466e',
       edge: '#160d26', kerb: '#ffd23f', arch: '#3a1a5e', ripple: 'rgba(255,200,150,0.22)',
       grip: 0.95, glow: '#ef7fb1', dark: true, note: 'violet roofs, window light',
+    },
+    storm: {
+      ground: ['#a8704f', '#8f5c3e', '#75482e'], road: '#5e4232', roadHi: '#6c4e3a',
+      edge: '#3d281a', kerb: '#ffd23f', arch: '#4a2260', ripple: 'rgba(255,215,170,0.32)',
+      gripFactor: 0.90, wind: 84, windAngle: 1.7, dark: true, note: 'rooftop gusts between domes',
     },
   },
 ];
@@ -176,31 +211,68 @@ export function buildCentreline(circuit, samples = 760, reverse = false) {
   return addTangents(pts);
 }
 
-// 24 playable layouts: six circuits x forward/reverse x day/night.
-export const LAYOUT_COUNT = CIRCUITS.length * 2 * 2;
-export function layoutLabel(index, reverse, night) {
-  return CIRCUITS[index].name + (reverse ? ' Reverse' : '') + (night ? ' Night' : ' Day');
+// 48 playable layouts: six circuits x forward/reverse x day/night x
+// clear/storm. Every combination is selectable and races differently
+// (direction, palette/visibility, grip, and in storm a crosswind).
+export const LAYOUT_COUNT = CIRCUITS.length * 2 * 2 * 2;
+export function layoutLabel(index, reverse, night, storm = false) {
+  return CIRCUITS[index].name + (reverse ? ' Reverse' : '') +
+    (night ? ' Night' : ' Day') + (storm ? ' Storm' : '');
 }
-// The cup mixes direction and daylight: fwd-day, rev-night, fwd-night,
-// rev-day, fwd-night, rev-night — both halves of the layout list get raced.
-export const CUP_LAYOUTS = [
-  { index: 0, reverse: false, night: false },   // Saffron Market Day
-  { index: 1, reverse: true, night: true },     // Oasis Loop Reverse Night
-  { index: 2, reverse: false, night: true },    // Canyon Switchbacks Night
-  { index: 3, reverse: true, night: false },    // Lantern Night Reverse Day
-  { index: 4, reverse: false, night: true },    // Salt Flat Sprint Night
-  { index: 5, reverse: true, night: true },     // Medina Rooftops Reverse Night
-];
 
-// Day/night palette for a circuit: night swaps ground/road/kerb/arch and
-// carries that circuit's grip + lantern glow; Lantern's day is a dawn market.
-export function paletteFor(circuit, night) {
+// Four named cups, each six races over all six circuits with cumulative
+// points. Dawn races by day, Lantern by night, Sirocco in daytime storms
+// and Midnight Storm in night storms; direction alternates inside each.
+const L = (index, reverse, night, storm = false) => ({ index, reverse, night, storm });
+export const CUPS = [
+  {
+    id: 'dawn', name: 'Dawn Cup', tag: '6 day races · clear skies', icon: '☀',
+    layouts: [L(0, false, false), L(1, true, false), L(2, false, false),
+      L(3, true, false), L(4, false, false), L(5, true, false)],
+  },
+  {
+    id: 'lantern', name: 'Lantern Cup', tag: '6 night races · lantern glow', icon: '🏮',
+    layouts: [L(3, false, true), L(0, true, true), L(4, false, true),
+      L(1, true, true), L(5, false, true), L(2, true, true)],
+  },
+  {
+    id: 'sirocco', name: 'Sirocco Cup', tag: '6 storm races · crosswind', icon: '🌪',
+    layouts: [L(4, false, false, true), L(2, true, false, true), L(0, false, false, true),
+      L(5, true, false, true), L(1, false, false, true), L(3, true, false, true)],
+  },
+  {
+    id: 'midnight', name: 'Midnight Storm Cup', tag: '6 night-storm races', icon: '⛈',
+    layouts: [L(1, false, true, true), L(5, true, true, true), L(3, false, true, true),
+      L(0, true, true, true), L(2, false, true, true), L(4, true, true, true)],
+  },
+];
+export const CUP_COUNT = CUPS.length;   // 4 cups
+export const CUP_LAYOUTS = CUPS[0].layouts;
+
+// Palette for a circuit variant: night swaps ground/road/kerb/arch and
+// carries that circuit's grip + lantern glow (Lantern's day is a dawn
+// market); storm then re-palettes to dust haze, multiplies grip by the
+// circuit's storm factor and arms its crosswind vector.
+export function paletteFor(circuit, night, storm = false) {
   const variant = night ? circuit.night : circuit.day;
   const pal = { ...circuit, ...(variant || {}) };
-  pal.grip = variant && variant.grip ? variant.grip : 1;
+  const baseGrip = variant && variant.grip ? variant.grip : 1;
   pal.glow = variant ? variant.glow : null;
-  pal.dark = variant ? !!variant.dark : false;
-  pal.note = variant ? variant.note : '';
+  pal.storm = !!storm;
+  if (storm && circuit.storm) {
+    Object.assign(pal, circuit.storm);
+    pal.grip = Math.round(baseGrip * circuit.storm.gripFactor * 1000) / 1000;
+    pal.wind = circuit.storm.wind;
+    pal.windAngle = circuit.storm.windAngle;
+    pal.dark = !!circuit.storm.dark;
+    pal.note = circuit.storm.note;
+  } else {
+    pal.grip = baseGrip;
+    pal.wind = 0;
+    pal.windAngle = 0;
+    pal.dark = variant ? !!variant.dark : false;
+    pal.note = variant ? variant.note : '';
+  }
   return pal;
 }
 
@@ -208,7 +280,10 @@ export function paletteFor(circuit, night) {
 export let circuitIndex = 0;
 export let reversed = false;
 export let isNight = false;
-export let surfaceGrip = 1;      // night grip of the live layout (0.92-1)
+export let isStorm = false;
+export let surfaceGrip = 1;      // grip of the live layout (storm cuts it most)
+export let windX = 0;            // storm crosswind accel, world px/s^2
+export let windY = 0;
 export let nightGlow = null;     // lantern colour of the live night layout
 export let layoutName = layoutLabel(0, false, false);
 export let CIRCUIT = paletteFor(CIRCUITS[0], false);
@@ -235,14 +310,17 @@ function buildShortcut() {
   return { ax: a.x, ay: a.y, bx: b.x, by: b.y, half: 74, from, to };
 }
 
-export function setCircuit(index, reverse = false, night = false) {
+export function setCircuit(index, reverse = false, night = false, storm = false) {
   circuitIndex = ((index % CIRCUITS.length) + CIRCUITS.length) % CIRCUITS.length;
   reversed = !!reverse;
   isNight = !!night;
-  CIRCUIT = paletteFor(CIRCUITS[circuitIndex], isNight);
+  isStorm = !!storm;
+  CIRCUIT = paletteFor(CIRCUITS[circuitIndex], isNight, isStorm);
   surfaceGrip = CIRCUIT.grip;
+  windX = Math.cos(CIRCUIT.windAngle || 0) * (CIRCUIT.wind || 0);
+  windY = Math.sin(CIRCUIT.windAngle || 0) * (CIRCUIT.wind || 0);
   nightGlow = CIRCUIT.glow;
-  layoutName = layoutLabel(circuitIndex, reversed, isNight);
+  layoutName = layoutLabel(circuitIndex, reversed, isNight, isStorm);
   CENTRE = buildCentreline(CIRCUIT, 760, reversed);
   N = CENTRE.length;
   SHORTCUT = buildShortcut();

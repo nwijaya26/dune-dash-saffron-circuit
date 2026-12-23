@@ -1,7 +1,7 @@
 // karts.js — the twelve racers: arcade kart physics (drift, boost, sand,
 // slipstream) and AI drivers who follow a racing line with rubber-banding.
 
-import { CENTRE, N, TRACK_HALF, SHORTCUT, surfaceGrip, pointAt, nearestSample, shortcutDistance } from './track.js';
+import { CENTRE, N, TRACK_HALF, SHORTCUT, surfaceGrip, windX, windY, pointAt, nearestSample, shortcutDistance } from './track.js';
 import { hitKart } from './items.js';
 import { caravanAiLat } from './caravan.js';
 
@@ -32,7 +32,7 @@ export function makeKart(index, gridSlot) {
     x: p.x, y: p.y, angle: p.angle, vx: 0, vy: 0, speed: 0,
     sample: ((s % N) + N) % N, progress: s - N, lap: 1, place: gridSlot + 1,
     item: null, roulette: 0, boost: 0, shield: 0, magnet: 0,
-    slow: 0, carpet: 0, ghost: 0, star: 0, grit: 0, geniefx: 0,
+    slow: 0, carpet: 0, ghost: 0, star: 0, grit: 0, geniefx: 0, sail: 0,
     caravanDraft: false, draftAnnounced: false, camelCooldown: 0,
     spin: 0, spinDir: 1, drift: 0, driftDir: 0, driftCharge: 0,
     coins: 0, finished: false, finishTime: 0, bestLap: 0, lapStart: 0,
@@ -80,11 +80,11 @@ export function driveKart(race, kart, input, dt) {
       kart.angle += input.steer * 2.75 * dt * grip * (forward < 0 ? -1 : 1);
     }
 
-    let topSpeed = kart.boost > 0 ? 465 : kart.star > 0 ? 432 : 338;
+    let topSpeed = kart.boost > 0 ? 465 : kart.sail > 0 ? 428 : kart.star > 0 ? 432 : 338;
     if (kart.grit > 0) topSpeed = Math.min(topSpeed, 235);   // sandstorm grit
     if (kart.slow > 0) topSpeed = Math.min(topSpeed, 175);   // lantern-dazzled
     if (input.throttle) {
-      const accel = kart.boost > 0 ? 445 : 305;
+      const accel = kart.boost > 0 ? 445 : kart.sail > 0 ? 385 : 305;
       kart.vx += fx * accel * dt; kart.vy += fy * accel * dt;
     }
     if (input.brake) {
@@ -108,6 +108,19 @@ export function driveKart(race, kart, input, dt) {
       kart.vx -= fx * (forward - 182) * 2.4 * dt;
       kart.vy -= fy * (forward - 182) * 2.4 * dt;
     }
+    // Storm crosswind shoves every kart in gusting pulses (applied after
+    // the slide/drag bleed so the push is felt, ~20+ px/s of sideways
+    // drift at full gust); a raised Sirocco Sail turns that same wind
+    // into forward drive instead.
+    if (windX !== 0 || windY !== 0) {
+      if (kart.sail > 0) {
+        kart.vx += fx * 120 * dt; kart.vy += fy * 120 * dt;
+      } else {
+        const gust = 0.75 + 0.45 * Math.sin(race.time * 0.9 + kart.index * 1.3);
+        kart.vx += windX * gust * dt;
+        kart.vy += windY * gust * dt;
+      }
+    }
   }
 
   kart.x += kart.vx * dt;
@@ -121,6 +134,7 @@ export function driveKart(race, kart, input, dt) {
   kart.star = Math.max(0, (kart.star || 0) - dt);
   kart.grit = Math.max(0, (kart.grit || 0) - dt);
   kart.geniefx = Math.max(0, (kart.geniefx || 0) - dt);
+  kart.sail = Math.max(0, (kart.sail || 0) - dt);
   kart.smoke = Math.max(0, kart.smoke - dt * 2.4);
 
   updateProgress(race, kart, dt);
@@ -166,7 +180,8 @@ export function aiInput(race, kart, dt) {
   const caravanLat = caravanAiLat(race, kart);   // draft the caravan, then pass
   if (caravanLat !== null) lat = caravanLat;
   const target = pointAt(kart.sample + lookAhead, clamp(lat, -62, 62));
-  let tx = target.x, ty = target.y;
+  // Aim upwind in a storm so the crosswind blows the kart onto the line.
+  let tx = target.x - windX * 0.55, ty = target.y - windY * 0.55;
   for (const slick of race.slicks) {
     const dx = slick.x - kart.x, dy = slick.y - kart.y;
     if (dx * dx + dy * dy < 150 * 150) { tx -= dx * 0.9; ty -= dy * 0.9; }
@@ -189,7 +204,7 @@ export function aiInput(race, kart, dt) {
   const player = race.karts[0];
   const rubber = clamp((player.progress - kart.progress) * 0.0016, -0.055, 0.075);
   const pace = (kart.skill + rubber) * race.difficulty.pace;
-  // AI brakes earlier on low-grip night layouts instead of sliding off.
+  // AI brakes earlier on low-grip night/storm layouts instead of sliding off.
   const cornerSpeed = 338 * pace * Math.pow(surfaceGrip, 0.7) *
     clamp(1.18 - curveAhead * 1.5, 0.52, 1);
   return {
@@ -257,14 +272,16 @@ export function stepHazards(race, dt) {
     }
     if (target) {
       const want = Math.atan2(target.y - rocket.y, target.x - rocket.x);
-      rocket.angle += clamp(angleGap(want, rocket.angle), -3.4 * dt, 3.4 * dt);
+      const turn = rocket.turn || 3.4;   // Falcon Dive turns tighter
+      rocket.angle += clamp(angleGap(want, rocket.angle), -turn * dt, turn * dt);
     }
-    rocket.vx = Math.cos(rocket.angle) * 545;
-    rocket.vy = Math.sin(rocket.angle) * 545;
+    const rSpeed = rocket.speed || 545;  // Falcon Dive flies faster
+    rocket.vx = Math.cos(rocket.angle) * rSpeed;
+    rocket.vy = Math.sin(rocket.angle) * rSpeed;
     rocket.x += rocket.vx * dt;
     rocket.y += rocket.vy * dt;
     if (target && best < 42 * 42) {
-      hitKart(race, target, rocket.owner, '🪲 Scarab hit!');
+      hitKart(race, target, rocket.owner, rocket.label || '🪲 Scarab hit!');
       rocket.life = 0;
     }
   }
@@ -276,7 +293,7 @@ export function stepHazards(race, dt) {
       if (kart === slick.owner && slick.life > 20.5) continue; // grace for dropper
       const dx = kart.x - slick.x, dy = kart.y - slick.y;
       if (dx * dx + dy * dy < (slick.r + 14) ** 2 && kart.speed > 88) {
-        if (hitKart(race, kart, slick.owner, '🛢 Oil slick!')) slick.life = Math.min(slick.life, 0.4);
+        if (hitKart(race, kart, slick.owner, slick.label || '🛢 Oil slick!')) slick.life = Math.min(slick.life, 0.4);
       }
     }
   }
