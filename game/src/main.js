@@ -348,8 +348,13 @@ function draw(now) {
   const focus = race.state === 'menu' ? null : player;
   const targetX = focus ? focus.x + focus.vx * 0.22 : WORLD.w / 2 + Math.sin(now * 0.00007) * 420;
   const targetY = focus ? focus.y + focus.vy * 0.22 : WORLD.h / 2 + Math.cos(now * 0.00009) * 260;
-  race.camera.x += (targetX - race.camera.x) * 0.085;
-  race.camera.y += (targetY - race.camera.y) * 0.085;
+  if (race.fixedCamera) {
+    race.camera.x = race.fixedCamera.x;
+    race.camera.y = race.fixedCamera.y;
+  } else {
+    race.camera.x += (targetX - race.camera.x) * 0.085;
+    race.camera.y += (targetY - race.camera.y) * 0.085;
+  }
   const halfW = VIEW.w / 2 / VIEW.zoom, halfH = VIEW.h / 2 / VIEW.zoom;
   race.camera.x = Math.max(halfW - 60, Math.min(WORLD.w - halfW + 60, race.camera.x));
   race.camera.y = Math.max(halfH - 60, Math.min(WORLD.h - halfH + 60, race.camera.y));
@@ -403,9 +408,10 @@ function stageShot(kind) {
     race.cupIndex = 5;
     loadCircuit(CUP_LAYOUTS[5].index, CUP_LAYOUTS[5].reverse);
   } else if (kind === 'grid') {
-    // Countdown grid on a reverse layout, facing the other way.
+    // Countdown grid on a reverse layout: Salt Flat's long start straight
+    // keeps all 6 rows (12 karts) in frame, facing the other way.
     race.mode = 'single';
-    loadCircuit(2, true);
+    loadCircuit(4, true);
   } else {
     race.mode = 'single';
     loadCircuit(0);
@@ -467,9 +473,8 @@ function stageShot(kind) {
   race.camera.y = player.y;
   if (kind === 'grid') {
     // Frame the whole 12-kart grid (6 rows), not just the player's row.
-    const mid = pointAt(N - 76, 0);
-    race.camera.x = mid.x;
-    race.camera.y = mid.y;
+    const mid = pointAt(N - 80, 0);
+    race.fixedCamera = { x: mid.x, y: mid.y };
   }
   for (let i = 0; i < 26; i++) {
     race.particles.push({

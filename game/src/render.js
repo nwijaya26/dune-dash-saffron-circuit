@@ -955,7 +955,7 @@ export function drawMenu(ctx, race, time) {
 export function drawCountdown(ctx, race) {
   const n = Math.ceil(race.countdown);
   const label = race.countdown > 0.15 ? String(Math.min(3, n)) : 'GO!';
-  outlined(ctx, label, VIEW.w / 2 + 230, 238, 128, label === 'GO!' ? '#43e06a' : '#ffd23f');
+  outlined(ctx, label, VIEW.w / 2, 192, 128, label === 'GO!' ? '#43e06a' : '#ffd23f');
   const line = layoutName + ' — 12 karts, 3 laps' +
     (race.mode === 'cup' ? ', cup race ' + (race.cupIndex + 1) + ' / 6' : '');
   outlined(ctx, line, VIEW.w / 2, 662, line.length > 50 ? 24 : 28, '#ffffff');
