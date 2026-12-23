@@ -32,8 +32,8 @@ const race = {
   mode: 'single',          // single | cup (6 races, cumulative points)
   menuReverse: false,      // track-select direction toggle (12 layouts)
   cupIndex: 0,
-  cupPoints: [0, 0, 0, 0, 0, 0, 0, 0],
-  cupRacePoints: [0, 0, 0, 0, 0, 0, 0, 0],
+  cupPoints: Array(12).fill(0),        // one slot per racer (12 karts)
+  cupRacePoints: Array(12).fill(0),
   cupAwarded: false,
   caravan: makeCaravan(),
   paused: false,
@@ -72,7 +72,7 @@ const race = {
     if (kart.isPlayer) {
       if (this.mode === 'cup' && !this.cupAwarded) {
         this.cupAwarded = true;
-        const pts = [15, 12, 10, 8, 6, 4, 2, 1];
+        const pts = [24, 20, 16, 13, 11, 9, 7, 5, 4, 3, 2, 1]; // 12 places score
         for (const k of this.karts) {
           this.cupRacePoints[k.index] = pts[k.place - 1] || 0;
           this.cupPoints[k.index] += this.cupRacePoints[k.index];
@@ -101,7 +101,8 @@ function startSingle(index) {
 function startCup() {
   race.mode = 'cup';
   race.cupIndex = 0;
-  race.cupPoints = [0, 0, 0, 0, 0, 0, 0, 0];
+  race.cupPoints = Array(12).fill(0);
+  race.cupRacePoints = Array(12).fill(0);
   loadCircuit(CUP_LAYOUTS[0].index, CUP_LAYOUTS[0].reverse);
   resetRace();
 }
@@ -134,8 +135,8 @@ function resetRace() {
   race.particles = [];
   race.feed = [];
   race.banner = null;
-  // Player starts 4th on the grid: comebacks are the game.
-  const gridOrder = [3, 1, 2, 0, 4, 5, 6, 7];
+  // Player starts 4th of 12 on the grid (6 rows x 2): comebacks are the game.
+  const gridOrder = [3, 1, 2, 0, 4, 5, 6, 7, 8, 9, 10, 11];
   race.karts = gridOrder.map((racer, slot) => makeKart(racer, slot));
   race.karts.sort((a, b) => a.index - b.index);
   updatePlaces();
@@ -437,7 +438,8 @@ function stageShot(kind) {
     place(player, 208, 34, 438, 2);          // in the wake, behind the tail
     player.boost = 0.9; player.caravanDraft = true;
     player.item = 'chili'; player.coins = 6; player.bestLap = 16.9;
-    const spots = [[198, -40], [190, 8], [182, -62], [174, 30], [164, -24], [154, 48], [144, -48]];
+    const spots = [[198, -40], [190, 8], [182, -62], [174, 30], [164, -24], [154, 48], [144, -48],
+      [136, 20], [126, -36], [116, 44], [106, -16]];   // all 11 rivals in the pack
     race.karts.slice(1).forEach((kart, i) => place(kart, spots[i][0], spots[i][1], 338, 2));
     race.karts[1].item = 'lantern';
     race.karts[3].carpet = 2.5;
@@ -448,20 +450,27 @@ function stageShot(kind) {
     place(player, N - 6, -12, 405, 3);
     player.boost = 1.0; player.coins = 12; player.bestLap = 16.1;
     player.finished = true; player.finishTime = 52.7;
-    const spots = [[N - 44, 34], [N - 66, -44], [N - 88, 20], [N - 110, -26], [N - 132, 44], [N - 154, -38], [N - 176, 12]];
+    const spots = [[N - 44, 34], [N - 66, -44], [N - 88, 20], [N - 110, -26], [N - 132, 44], [N - 154, -38],
+      [N - 176, 12], [N - 198, -30], [N - 220, 38], [N - 242, -18], [N - 264, 26]];
     race.karts.slice(1).forEach((kart, i) => {
       place(kart, spots[i][0], spots[i][1], 338, 3);
       kart.finished = true;
       kart.finishTime = 54.1 + i * 1.3;
     });
     race.caravan.s = 120;
-    race.cupPoints = [68, 61, 55, 47, 39, 31, 24, 18];
-    race.cupRacePoints = [15, 12, 10, 8, 6, 4, 2, 1];
+    race.cupPoints = [118, 104, 96, 88, 79, 71, 63, 55, 47, 39, 31, 24];
+    race.cupRacePoints = [24, 20, 16, 13, 11, 9, 7, 5, 4, 3, 2, 1];
     race.feed = ['🏁 Cup decided at Medina Rooftops Reverse!'];
   }
   updatePlaces();
   race.camera.x = player.x;
   race.camera.y = player.y;
+  if (kind === 'grid') {
+    // Frame the whole 12-kart grid (6 rows), not just the player's row.
+    const mid = pointAt(N - 76, 0);
+    race.camera.x = mid.x;
+    race.camera.y = mid.y;
+  }
   for (let i = 0; i < 26; i++) {
     race.particles.push({
       x: player.x - Math.cos(player.angle) * (30 + i * 4) + (Math.random() - 0.5) * 26,

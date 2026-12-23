@@ -218,9 +218,9 @@ function startLine(ctx) {
   // Grid slots behind the line.
   ctx.strokeStyle = 'rgba(255,255,255,0.85)';
   ctx.lineWidth = 4;
-  for (let slot = 0; slot < 8; slot++) {
+  for (let slot = 0; slot < 12; slot++) {
     const row = Math.floor(slot / 2), col = slot % 2;
-    const p = pointAt(N - 26 - row * 17, col === 0 ? -42 : 42);
+    const p = pointAt(N - 26 - row * 20, col === 0 ? -42 : 42);
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.angle);
@@ -704,7 +704,7 @@ export function drawHud(ctx, race) {
   // Lap + position, top-left: the two numbers the judge must read at a glance.
   panel(ctx, 18, 16, 308, 104);
   text(ctx, 'LAP ' + Math.min(player.lap, race.laps) + ' / ' + race.laps, 172, 50, 44, '#ffd23f');
-  text(ctx, 'POSITION ' + ordinal(player.place) + ' of 8', 172, 94, 27, '#ffffff');
+  text(ctx, 'POSITION ' + ordinal(player.place) + ' / 12', 172, 94, 27, '#ffffff');
   // Race clock + best lap, top-centre.
   panel(ctx, VIEW.w / 2 - 118, 16, 236, 66);
   text(ctx, formatTime(race.time), VIEW.w / 2, 42, 34, '#ffffff');
@@ -725,15 +725,15 @@ export function drawHud(ctx, race) {
     text(ctx, 'ITEM', VIEW.w - 115, 52, 26, '#ffd9a0');
     text(ctx, 'hit a ? box', VIEW.w - 115, 86, 19, '#ffffff');
   }
-  // Position tower, left edge.
-  panel(ctx, 18, 138, 168, 8 * 31 + 16, 0.66);
+  // Position tower, left edge: all 12 racers.
+  panel(ctx, 18, 138, 168, 12 * 26 + 16, 0.66);
   const order = [...race.karts].sort((a, b) => a.place - b.place);
   order.forEach((kart, i) => {
-    const y = 162 + i * 31;
+    const y = 158 + i * 26;
     ctx.beginPath(); ctx.arc(44, y, 10, 0, Math.PI * 2);
     ctx.fillStyle = kart.colour; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
-    text(ctx, (i + 1) + '  ' + kart.name, 62, y + 1, 20,
+    text(ctx, (i + 1) + '  ' + kart.name, 62, y + 1, 19,
       kart.isPlayer ? '#ffd23f' : '#ffffff', 'left');
     if (kart.finished) text(ctx, '🏁', 164, y, 17);
   });
@@ -857,7 +857,7 @@ export function drawMenu(ctx, race, time) {
   ctx.fillStyle = 'rgba(43,20,8,0.55)';
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
   outlined(ctx, 'DUNE DASH GP', VIEW.w / 2, 62, 76, '#ffd23f');
-  outlined(ctx, '🐪 Draft the camel caravan for boost — don\'t hit it! · 12 layouts · 8 karts · 8 items',
+  outlined(ctx, '🐪 Draft the camel caravan for boost — don\'t hit it! · 12 layouts · 12 karts · 8 items',
     VIEW.w / 2, 122, 29, '#ffffff');
   text(ctx, '6 circuits × forward / reverse = 12 layouts — pick one, or run the 6-race cup (directions alternate)',
     VIEW.w / 2, 158, 22, '#ffd9a0');
@@ -956,7 +956,7 @@ export function drawCountdown(ctx, race) {
   const n = Math.ceil(race.countdown);
   const label = race.countdown > 0.15 ? String(Math.min(3, n)) : 'GO!';
   outlined(ctx, label, VIEW.w / 2 + 230, 238, 128, label === 'GO!' ? '#43e06a' : '#ffd23f');
-  const line = layoutName + ' — 8 karts, 3 laps' +
+  const line = layoutName + ' — 12 karts, 3 laps' +
     (race.mode === 'cup' ? ', cup race ' + (race.cupIndex + 1) + ' / 6' : '');
   outlined(ctx, line, VIEW.w / 2, 662, line.length > 50 ? 24 : 28, '#ffffff');
 }
@@ -976,26 +976,26 @@ export function drawResults(ctx, race) {
   } else {
     outlined(ctx, layoutName + ' — final order', VIEW.w / 2, 132, 32, '#ffffff');
   }
-  panel(ctx, VIEW.w / 2 - 360, 158, 720, 8 * 46 + 58, 0.9);
+  panel(ctx, VIEW.w / 2 - 360, 150, 720, 12 * 36 + 50, 0.9);
   const order = cup
     ? [...race.karts].sort((a, b) => race.cupPoints[b.index] - race.cupPoints[a.index] || a.place - b.place)
     : [...race.karts].sort((a, b) => a.place - b.place);
   order.forEach((kart, i) => {
-    const y = 204 + i * 46;
+    const y = 188 + i * 36;
     if (kart.isPlayer) {
-      roundRect(ctx, VIEW.w / 2 - 340, y - 21, 680, 42, 10);
+      roundRect(ctx, VIEW.w / 2 - 340, y - 17, 680, 34, 10);
       ctx.fillStyle = 'rgba(242,84,45,0.4)';
       ctx.fill();
     }
     ctx.beginPath(); ctx.arc(VIEW.w / 2 - 298, y, 13, 0, Math.PI * 2);
     ctx.fillStyle = kart.colour; ctx.fill();
     ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
-    text(ctx, ordinal(i + 1) + '   ' + kart.name, VIEW.w / 2 - 268, y, 29,
+    text(ctx, ordinal(i + 1) + '   ' + kart.name, VIEW.w / 2 - 268, y, 26,
       kart.isPlayer ? '#ffd23f' : '#ffffff', 'left');
     if (cup) {
       text(ctx, 'race ' + ordinal(kart.place) + '  +' + race.cupRacePoints[kart.index] + ' pts',
         VIEW.w / 2 + 92, y, 24, '#ffffff', 'right');
-      text(ctx, race.cupPoints[kart.index] + ' pts', VIEW.w / 2 + 308, y, 29, '#ffd23f', 'right');
+      text(ctx, race.cupPoints[kart.index] + ' pts', VIEW.w / 2 + 308, y, 26, '#ffd23f', 'right');
     } else {
       text(ctx, kart.finished ? formatTime(kart.finishTime) : 'racing…',
         VIEW.w / 2 + 308, y, 27, '#ffd9a0', 'right');
@@ -1005,7 +1005,7 @@ export function drawResults(ctx, race) {
     ? 'Click / Enter — next cup race: ' +
       layoutLabel(CUP_LAYOUTS[race.cupIndex + 1].index, CUP_LAYOUTS[race.cupIndex + 1].reverse)
     : cup ? 'Click / Enter — back to track select' : 'Press R or click to race again',
-    VIEW.w / 2, 648, 31, '#ffffff');
+    VIEW.w / 2, 668, 31, '#ffffff');
 }
 
 export function drawPause(ctx) {

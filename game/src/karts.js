@@ -1,4 +1,4 @@
-// karts.js — the eight racers: arcade kart physics (drift, boost, sand,
+// karts.js — the twelve racers: arcade kart physics (drift, boost, sand,
 // slipstream) and AI drivers who follow a racing line with rubber-banding.
 
 import { CENTRE, N, TRACK_HALF, SHORTCUT, pointAt, nearestSample, shortcutDistance } from './track.js';
@@ -14,7 +14,12 @@ export const RACERS = [
   { name: 'Ines',  colour: '#ef7fb1', trim: '#5b1f3d', skill: 0.945 },
   { name: 'Tariq', colour: '#e8a13c', trim: '#4a2210', skill: 0.935 },
   { name: 'Noa',   colour: '#37b6e8', trim: '#08304a', skill: 0.925 },
+  { name: 'Sana',  colour: '#f7f3e8', trim: '#c0392b', skill: 0.915 },
+  { name: 'Omar',  colour: '#2b2d42', trim: '#ffd23f', skill: 0.905 },
+  { name: 'Lina',  colour: '#d7263d', trim: '#ffffff', skill: 0.895 },
+  { name: 'Rafi',  colour: '#b5d33d', trim: '#2f4a12', skill: 0.885 },
 ];
+export const RACER_COUNT = RACERS.length;   // 12 karts on every grid
 
 export function makeKart(index, gridSlot) {
   const row = Math.floor(gridSlot / 2), col = gridSlot % 2;
