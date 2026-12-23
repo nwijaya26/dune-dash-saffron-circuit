@@ -1022,11 +1022,10 @@ export function drawMenu(ctx, race, time) {
     text(ctx, cardName, r.x + r.w / 2, r.y + r.h - 38,
       cardName.length > 34 ? 19 : cardName.length > 27 ? 22 : 26,
       dark ? '#ffffff' : '#3a1e08');
-    text(ctx, (race.menuNight
+    text(ctx, race.menuNight
         ? '🌙 ' + pal.note + ' · grip ' + Math.round(pal.grip * 100) + '%'
-        : '☀ ' + circuit.tag) +
-      ' · ' + (race.menuReverse ? '◀ reverse' : 'forward ▶'),
-      r.x + r.w / 2, r.y + r.h - 13, 16,
+        : '☀ ' + circuit.tag + ' · ' + (race.menuReverse ? '◀ reverse' : 'forward ▶'),
+      r.x + r.w / 2, r.y + r.h - 13, 15,
       dark ? '#ffd9a0' : '#6b3410');
   });
   // Reverse toggle: every card above flips direction with it.
@@ -1060,7 +1059,7 @@ export function drawMenu(ctx, race, time) {
   ctx.fillStyle = '#1d9e8f';
   ctx.fill();
   ctx.lineWidth = 4; ctx.strokeStyle = '#eafff8'; ctx.stroke();
-  text(ctx, '🏆 START 6-RACE CUP', 0, 2, 27, '#ffffff');
+  text(ctx, '🏆 6-RACE CUP', 0, 2, 30, '#ffffff');
   ctx.restore();
   const labels = ['CRUISE', 'SPICY', 'SCORCHING'];
   labels.forEach((label, i) => {
