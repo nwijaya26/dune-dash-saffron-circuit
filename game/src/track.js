@@ -1,8 +1,10 @@
-// track.js — six desert circuits, one shared spline engine, twelve layouts:
-// every circuit also runs in reverse (same start line, opposite direction,
-// shortcut mouth swapped). Each circuit has its own shape, palette, scenery
-// mix and plank shortcut; setCircuit() swaps the live centreline that
-// physics, AI, caravan and rendering all read.
+// track.js — six desert circuits, one shared spline engine, 24 layouts:
+// every circuit runs forward/reverse (same start line, opposite direction,
+// shortcut mouth swapped) by day and by night. Night is not a label: each
+// circuit has its own night palette, lantern glow and surface grip (dew-
+// slick market 94%, cold canyon rock 92%, moonlit salt 98%...), and the
+// grip feeds steering, slide and AI corner pace. setCircuit() swaps the
+// live centreline + palette that physics, AI, caravan and rendering read.
 
 export const WORLD = { w: 2700, h: 2000 };
 export const TRACK_HALF = 96;          // half the road width, world px
@@ -24,6 +26,11 @@ export const CIRCUITS = [
     edge: '#8a4b1d', kerb: '#c0392b', arch: '#c0392b', feature: 'oasis',
     kinds: ['palm', 'palm', 'rock', 'cactus', 'tent', 'stall', 'bones', 'shrub'],
     seed: 20261222, ripple: 'rgba(190,130,60,0.35)',
+    night: {
+      ground: ['#2e2a5e', '#252150', '#1b1840'], road: '#554a7a', roadHi: '#63588c',
+      edge: '#14112e', kerb: '#f2a541', arch: '#7a2a4a', ripple: 'rgba(255,190,90,0.25)',
+      grip: 0.94, glow: '#ffb347', dark: true, note: 'lantern market, dew-slick',
+    },
   },
   {
     id: 'oasis', name: 'Oasis Loop', tag: 'palm ring, fast sweepers',
@@ -36,6 +43,11 @@ export const CIRCUITS = [
     edge: '#4a6b2a', kerb: '#1d9e8f', arch: '#1d7a6e', feature: 'lake',
     kinds: ['palm', 'palm', 'palm', 'shrub', 'shrub', 'tent', 'rock', 'stall'],
     seed: 777001, ripple: 'rgba(255,255,220,0.30)',
+    night: {
+      ground: ['#123c3a', '#0e2f33', '#0a2428'], road: '#3d4a5e', roadHi: '#48576c',
+      edge: '#07181c', kerb: '#37e0c8', arch: '#0f5e56', ripple: 'rgba(120,255,230,0.20)',
+      grip: 0.96, glow: '#7fe7dc', dark: true, note: 'moonlit palms, damp grass',
+    },
   },
   {
     id: 'canyon', name: 'Canyon Switchbacks', tag: 'mesa hairpins, no mercy',
@@ -49,6 +61,11 @@ export const CIRCUITS = [
     edge: '#5d2f16', kerb: '#e8a13c', arch: '#8a3b12', feature: 'mesas',
     kinds: ['rock', 'rock', 'cactus', 'bones', 'shrub', 'tent', 'rock', 'cactus'],
     seed: 424242, ripple: 'rgba(120,50,20,0.35)',
+    night: {
+      ground: ['#3a2340', '#2e1b36', '#22142a'], road: '#54405e', roadHi: '#624c6e',
+      edge: '#180d20', kerb: '#ff8c5a', arch: '#5e2a3a', ripple: 'rgba(255,150,90,0.22)',
+      grip: 0.92, glow: '#ff9a5a', dark: true, note: 'cold rock, least grip',
+    },
   },
   {
     id: 'lantern', name: 'Lantern Night', tag: 'festival lights after dark',
@@ -61,6 +78,17 @@ export const CIRCUITS = [
     edge: '#14122a', kerb: '#f2a541', arch: '#7a2a4a', feature: 'lanterns',
     kinds: ['stall', 'tent', 'palm', 'stall', 'tent', 'shrub', 'stall', 'palm'],
     seed: 909090, ripple: 'rgba(160,150,255,0.22)',
+    // The festival circuit's home turf is night; by day it is a dawn market.
+    day: {
+      ground: ['#f2c98a', '#eab877', '#dda35e'], road: '#9c6b46', roadHi: '#a97850',
+      edge: '#8a4b1d', kerb: '#c0392b', arch: '#c0392b', ripple: 'rgba(190,130,60,0.35)',
+      grip: 1, glow: null, dark: false, note: 'dawn festival market',
+    },
+    night: {
+      ground: ['#211d4a', '#19163c', '#120f2e'], road: '#443e6e', roadHi: '#504a80',
+      edge: '#0d0b22', kerb: '#ffd23f', arch: '#7a2a4a', ripple: 'rgba(160,150,255,0.25)',
+      grip: 0.97, glow: '#ffd23f', dark: true, note: 'full festival, home turf',
+    },
   },
   {
     id: 'salt', name: 'Salt Flat Sprint', tag: 'flat out, nowhere to hide',
@@ -73,6 +101,11 @@ export const CIRCUITS = [
     edge: '#8a744a', kerb: '#37b6e8', arch: '#2a7a9e', feature: 'salt',
     kinds: ['bones', 'rock', 'shrub', 'bones', 'cactus', 'rock', 'tent', 'shrub'],
     seed: 313131, ripple: 'rgba(190,170,120,0.40)',
+    night: {
+      ground: ['#a8b8d8', '#93a6cc', '#7e92bc'], road: '#5e6a8a', roadHi: '#6c7a9c',
+      edge: '#3a4460', kerb: '#7fe7ff', arch: '#2a4a7e', ripple: 'rgba(255,255,255,0.40)',
+      grip: 0.98, glow: '#bfe8ff', dark: false, note: 'moonlit salt, bright & grippy',
+    },
   },
   {
     id: 'rooftop', name: 'Medina Rooftops', tag: 'over the old town roofs',
@@ -86,6 +119,11 @@ export const CIRCUITS = [
     edge: '#4a2a1a', kerb: '#ffd23f', arch: '#5b2a6e', feature: 'roofs',
     kinds: ['stall', 'tent', 'stall', 'palm', 'tent', 'stall', 'shrub', 'tent'],
     seed: 606060, ripple: 'rgba(255,200,150,0.28)',
+    night: {
+      ground: ['#33244d', '#2a1c42', '#1f1433'], road: '#4e3a5e', roadHi: '#5c466e',
+      edge: '#160d26', kerb: '#ffd23f', arch: '#3a1a5e', ripple: 'rgba(255,200,150,0.22)',
+      grip: 0.95, glow: '#ef7fb1', dark: true, note: 'violet roofs, window light',
+    },
   },
 ];
 
@@ -138,19 +176,42 @@ export function buildCentreline(circuit, samples = 760, reverse = false) {
   return addTangents(pts);
 }
 
-// Twelve playable layouts: six circuits, each forward and reverse.
-export const LAYOUT_COUNT = CIRCUITS.length * 2;
-export function layoutLabel(index, reverse) {
-  return CIRCUITS[index].name + (reverse ? ' Reverse' : '');
+// 24 playable layouts: six circuits x forward/reverse x day/night.
+export const LAYOUT_COUNT = CIRCUITS.length * 2 * 2;
+export function layoutLabel(index, reverse, night) {
+  return CIRCUITS[index].name + (reverse ? ' Reverse' : '') + (night ? ' Night' : ' Day');
 }
-// The cup alternates direction so both halves of the layout list get raced.
-export const CUP_LAYOUTS = CIRCUITS.map((_, i) => ({ index: i, reverse: i % 2 === 1 }));
+// The cup mixes direction and daylight: fwd-day, rev-night, fwd-night,
+// rev-day, fwd-night, rev-night — both halves of the layout list get raced.
+export const CUP_LAYOUTS = [
+  { index: 0, reverse: false, night: false },   // Saffron Market Day
+  { index: 1, reverse: true, night: true },     // Oasis Loop Reverse Night
+  { index: 2, reverse: false, night: true },    // Canyon Switchbacks Night
+  { index: 3, reverse: true, night: false },    // Lantern Night Reverse Day
+  { index: 4, reverse: false, night: true },    // Salt Flat Sprint Night
+  { index: 5, reverse: true, night: true },     // Medina Rooftops Reverse Night
+];
+
+// Day/night palette for a circuit: night swaps ground/road/kerb/arch and
+// carries that circuit's grip + lantern glow; Lantern's day is a dawn market.
+export function paletteFor(circuit, night) {
+  const variant = night ? circuit.night : circuit.day;
+  const pal = { ...circuit, ...(variant || {}) };
+  pal.grip = variant && variant.grip ? variant.grip : 1;
+  pal.glow = variant ? variant.glow : null;
+  pal.dark = variant ? !!variant.dark : false;
+  pal.note = variant ? variant.note : '';
+  return pal;
+}
 
 // Live circuit state (ES-module live bindings: importers see swaps).
 export let circuitIndex = 0;
 export let reversed = false;
-export let layoutName = CIRCUITS[0].name;
-export let CIRCUIT = CIRCUITS[0];
+export let isNight = false;
+export let surfaceGrip = 1;      // night grip of the live layout (0.92-1)
+export let nightGlow = null;     // lantern colour of the live night layout
+export let layoutName = layoutLabel(0, false, false);
+export let CIRCUIT = paletteFor(CIRCUITS[0], false);
 export let CENTRE = buildCentreline(CIRCUIT);
 export let N = CENTRE.length;
 export let SHORTCUT = null;
@@ -174,11 +235,14 @@ function buildShortcut() {
   return { ax: a.x, ay: a.y, bx: b.x, by: b.y, half: 74, from, to };
 }
 
-export function setCircuit(index, reverse = false) {
+export function setCircuit(index, reverse = false, night = false) {
   circuitIndex = ((index % CIRCUITS.length) + CIRCUITS.length) % CIRCUITS.length;
   reversed = !!reverse;
-  CIRCUIT = CIRCUITS[circuitIndex];
-  layoutName = layoutLabel(circuitIndex, reversed);
+  isNight = !!night;
+  CIRCUIT = paletteFor(CIRCUITS[circuitIndex], isNight);
+  surfaceGrip = CIRCUIT.grip;
+  nightGlow = CIRCUIT.glow;
+  layoutName = layoutLabel(circuitIndex, reversed, isNight);
   CENTRE = buildCentreline(CIRCUIT, 760, reversed);
   N = CENTRE.length;
   SHORTCUT = buildShortcut();

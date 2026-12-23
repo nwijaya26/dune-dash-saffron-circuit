@@ -13,7 +13,7 @@ import { SoundBank } from './audio.js';
 import {
   VIEW, paintWorld, drawKart, drawPickups, drawHud, drawCaravan,
   drawMenu, drawCountdown, drawResults, drawPause, ordinal, outlined,
-  menuCardRect, CUP_BUTTON, REVERSE_BUTTON,
+  menuCardRect, CUP_BUTTON, REVERSE_BUTTON, NIGHT_BUTTON,
 } from './render.js';
 
 const canvas = document.getElementById('game');
@@ -30,7 +30,8 @@ const DIFFICULTIES = [
 const race = {
   state: 'menu',           // menu | countdown | race | results
   mode: 'single',          // single | cup (6 races, cumulative points)
-  menuReverse: false,      // track-select direction toggle (12 layouts)
+  menuReverse: false,      // track-select direction toggle
+  menuNight: false,        // track-select day/night toggle (24 layouts)
   cupIndex: 0,
   cupPoints: Array(12).fill(0),        // one slot per racer (12 karts)
   cupRacePoints: Array(12).fill(0),
@@ -47,6 +48,7 @@ const race = {
   coins: makeCoins(),
   pads: makeBoostPads(),
   slicks: [],
+  sandPatches: [],
   rockets: [],
   particles: [],
   feed: [],
@@ -62,7 +64,7 @@ const race = {
   kartAheadOf(kart) {
     let best = null, bestGap = Infinity;
     for (const other of this.karts) {
-      if (other === kart || other.finished) continue;
+      if (other === kart || other.finished || other.ghost > 0) continue;
       const gap = other.progress - kart.progress;
       if (gap > 0 && gap < bestGap) { bestGap = gap; best = other; }
     }
@@ -87,14 +89,14 @@ const race = {
   },
 };
 
-function loadCircuit(index, reverse = false) {
-  setCircuit(index, reverse);
+function loadCircuit(index, reverse = false, night = false) {
+  setCircuit(index, reverse, night);
   worldCanvas = paintWorld(makeScenery());
 }
 
 function startSingle(index) {
   race.mode = 'single';
-  loadCircuit(index, race.menuReverse);
+  loadCircuit(index, race.menuReverse, race.menuNight);
   resetRace();
 }
 
@@ -103,7 +105,7 @@ function startCup() {
   race.cupIndex = 0;
   race.cupPoints = Array(12).fill(0);
   race.cupRacePoints = Array(12).fill(0);
-  loadCircuit(CUP_LAYOUTS[0].index, CUP_LAYOUTS[0].reverse);
+  loadCircuit(CUP_LAYOUTS[0].index, CUP_LAYOUTS[0].reverse, CUP_LAYOUTS[0].night);
   resetRace();
 }
 
@@ -111,7 +113,7 @@ function advanceFromResults() {
   if (race.mode === 'cup' && race.cupIndex < CIRCUITS.length - 1) {
     race.cupIndex++;
     const layout = CUP_LAYOUTS[race.cupIndex];
-    loadCircuit(layout.index, layout.reverse);
+    loadCircuit(layout.index, layout.reverse, layout.night);
     resetRace();
   } else if (race.mode === 'cup') {
     race.mode = 'single';
@@ -130,7 +132,9 @@ function resetRace() {
   race.paused = false;
   race.boxes = makeItemBoxes();
   race.coins = makeCoins();
+  race.pads = makeBoostPads();
   race.slicks = [];
+  race.sandPatches = [];
   race.rockets = [];
   race.particles = [];
   race.feed = [];
@@ -180,6 +184,7 @@ window.addEventListener('keydown', (e) => {
   if (race.state === 'menu') {
     if (key >= '1' && key <= '6') startSingle(Number(key) - 1);
     if (key === 'r' || key === 'v') race.menuReverse = !race.menuReverse;
+    if (key === 'n') race.menuNight = !race.menuNight;
     if (key === 'c' || key === 'enter' || key === ' ') startCup();
     if (key === 'd') setDifficulty((race.difficultyIndex + 1) % DIFFICULTIES.length);
   } else if (race.state === 'results' && (key === 'enter' || key === ' ')) {
@@ -210,6 +215,10 @@ canvas.addEventListener('pointerdown', (e) => {
     if (p.x > REVERSE_BUTTON.x && p.x < REVERSE_BUTTON.x + REVERSE_BUTTON.w &&
         p.y > REVERSE_BUTTON.y && p.y < REVERSE_BUTTON.y + REVERSE_BUTTON.h) {
       race.menuReverse = !race.menuReverse; return;
+    }
+    if (p.x > NIGHT_BUTTON.x && p.x < NIGHT_BUTTON.x + NIGHT_BUTTON.w &&
+        p.y > NIGHT_BUTTON.y && p.y < NIGHT_BUTTON.y + NIGHT_BUTTON.h) {
+      race.menuNight = !race.menuNight; return;
     }
     if (p.x > CUP_BUTTON.x && p.x < CUP_BUTTON.x + CUP_BUTTON.w &&
         p.y > CUP_BUTTON.y && p.y < CUP_BUTTON.y + CUP_BUTTON.h) { startCup(); return; }
@@ -393,9 +402,10 @@ function stageShot(kind) {
   if (kind === 'race') kind = 'cover';
   if (kind === 'finish' || kind === 'item') kind = 'cup';
   if (kind === 'tracks') {
-    // Track select with the reverse toggle on: 12 layouts on show.
+    // Track select, reverse + night toggles on: 24 layouts on show.
     race.menuReverse = true;
-    loadCircuit(0);
+    race.menuNight = true;
+    loadCircuit(0, true, true);
     resetRace();
     race.state = 'menu';
     race.camera.x = WORLD.w / 2;
@@ -403,15 +413,15 @@ function stageShot(kind) {
     return;
   }
   if (kind === 'cup') {
-    // Final cup standings: race 6 is Medina Rooftops in reverse.
+    // Final cup standings: race 6 is Medina Rooftops Reverse Night.
     race.mode = 'cup';
     race.cupIndex = 5;
-    loadCircuit(CUP_LAYOUTS[5].index, CUP_LAYOUTS[5].reverse);
+    loadCircuit(CUP_LAYOUTS[5].index, CUP_LAYOUTS[5].reverse, CUP_LAYOUTS[5].night);
   } else if (kind === 'grid') {
-    // Countdown grid on a reverse layout: Salt Flat's long start straight
-    // keeps all 6 rows (12 karts) in frame, facing the other way.
+    // Countdown grid, night + reverse: Salt Flat's long start straight
+    // keeps all 6 rows (12 karts) in frame under moonlit salt + headlights.
     race.mode = 'single';
-    loadCircuit(4, true);
+    loadCircuit(4, true, true);
   } else {
     race.mode = 'single';
     loadCircuit(0);
@@ -449,6 +459,8 @@ function stageShot(kind) {
     race.karts.slice(1).forEach((kart, i) => place(kart, spots[i][0], spots[i][1], 338, 2));
     race.karts[1].item = 'lantern';
     race.karts[3].carpet = 2.5;
+    race.karts[5].star = 4;      // Shooting Star aura in the pack
+    race.karts[8].ghost = 3;     // Mirage Veil rival, translucent
     race.feed = ['🐪 CARAVAN DRAFT — hold the lane!'];
   } else if (kind === 'cup') {
     race.state = 'results';
@@ -466,7 +478,7 @@ function stageShot(kind) {
     race.caravan.s = 120;
     race.cupPoints = [118, 104, 96, 88, 79, 71, 63, 55, 47, 39, 31, 24];
     race.cupRacePoints = [24, 20, 16, 13, 11, 9, 7, 5, 4, 3, 2, 1];
-    race.feed = ['🏁 Cup decided at Medina Rooftops Reverse!'];
+    race.feed = ['🏁 Cup decided at Medina Rooftops Reverse Night!'];
   }
   updatePlaces();
   race.camera.x = player.x;

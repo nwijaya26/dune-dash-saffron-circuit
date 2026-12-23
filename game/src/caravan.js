@@ -59,7 +59,9 @@ export function stepCaravan(race, dt) {
     } else if (behindTail <= 4 || behindTail > 60) {
       kart.draftAnnounced = false;
     }
-    // Camel contact spins you (a shield pops instead, same as any hit).
+    // Camel contact spins you (shield pops; Mirage ghost / Shooting Star
+    // pass clean through the train instead).
+    if (kart.ghost > 0 || kart.star > 0) continue;
     if ((kart.camelCooldown || 0) > 0) { kart.camelCooldown -= dt; continue; }
     for (const camel of camels) {
       const dx = kart.x - camel.x, dy = kart.y - camel.y;

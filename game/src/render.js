@@ -4,7 +4,8 @@
 
 import {
   CENTRE, CIRCUIT, CIRCUITS, CUP_LAYOUTS, N, TRACK_HALF, WORLD, SHORTCUT,
-  buildCentreline, layoutLabel, layoutName, pointAt, reversed,
+  buildCentreline, isNight, layoutLabel, layoutName, nightGlow, paletteFor,
+  pointAt, reversed, surfaceGrip,
 } from './track.js';
 import { ITEMS } from './items.js';
 import { camelPositions } from './caravan.js';
@@ -72,6 +73,7 @@ export function paintWorld(scenery) {
     ctx.stroke();
   }
   drawFeature(ctx, rand);
+  if (isNight) drawNightSky(ctx, rand);
 
   // Shortcut planks first (under the road edges at both mouths).
   drawShortcut(ctx);
@@ -84,6 +86,7 @@ export function paintWorld(scenery) {
   centreDashes(ctx);
   startLine(ctx);
 
+  if (isNight) drawEdgeLanterns(ctx);
   for (const s of scenery) drawScenery(ctx, s);
   // Market bunting near the start straight.
   for (let i = 0; i < 9; i++) {
@@ -92,6 +95,37 @@ export function paintWorld(scenery) {
   }
   startArch(ctx);
   return c;
+}
+
+// Night layouts: stars + a crescent moon in the ground, and a string of
+// glowing lanterns along both road edges in the circuit's own glow colour
+// (visibility is part of the night variant, not just a darker palette).
+function drawNightSky(ctx, rand) {
+  for (let i = 0; i < 220; i++) {
+    const x = rand() * WORLD.w, y = rand() * WORLD.h;
+    ctx.beginPath();
+    ctx.arc(x, y, 1.6 + rand() * 2.6, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,250,220,' + (0.35 + rand() * 0.6) + ')';
+    ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(2380, 300, 74, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff3c4'; ctx.fill();
+  ctx.beginPath(); ctx.arc(2418, 276, 64, 0, Math.PI * 2);
+  ctx.fillStyle = CIRCUIT.ground[1]; ctx.fill();
+}
+
+function drawEdgeLanterns(ctx) {
+  const glow = nightGlow || '#ffd23f';
+  for (let i = 0; i < N; i += 38) {
+    for (const side of [1, -1]) {
+      const p = pointAt(i + (side > 0 ? 0 : 19), side * (TRACK_HALF + 34));
+      ctx.beginPath(); ctx.arc(p.x, p.y, 30, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,200,90,0.20)'; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 10, 14, 0, 0, Math.PI * 2);
+      ctx.fillStyle = glow; ctx.fill();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(43,20,8,0.7)'; ctx.stroke();
+    }
+  }
 }
 
 // Infield set-piece per circuit: oasis/lake water, canyon mesas, festival
@@ -238,10 +272,11 @@ function startArch(ctx) {
   ctx.save();
   ctx.translate(mid.x, mid.y - 158);
   const label = layoutName.toUpperCase();
-  roundRect(ctx, -215, -32, 430, 64, 12);
+  roundRect(ctx, -250, -32, 500, 64, 12);
   ctx.fillStyle = CIRCUIT.arch; ctx.fill();
   ctx.lineWidth = 4; ctx.strokeStyle = '#ffd23f'; ctx.stroke();
-  text(ctx, label, 0, 2, label.length > 22 ? 23 : label.length > 16 ? 27 : 34, '#fff7e0');
+  text(ctx, label, 0, 2, label.length > 30 ? 21 : label.length > 24 ? 24 :
+    label.length > 18 ? 27 : 34, '#fff7e0');
   ctx.restore();
   for (const p of [a, b]) {
     ctx.beginPath(); ctx.arc(p.x, p.y, 17, 0, Math.PI * 2);
@@ -380,6 +415,44 @@ function drawStall(ctx, x, y, scale, hue) {
 
 // ---------- dynamic world ----------
 export function drawKart(ctx, kart, time) {
+  if (isNight) {
+    // Headlight cone: night visibility is earned, kart by kart.
+    ctx.save();
+    ctx.translate(kart.x, kart.y);
+    ctx.rotate(kart.angle);
+    const beam = ctx.createLinearGradient(30, 0, 260, 0);
+    beam.addColorStop(0, 'rgba(255,240,180,0.34)');
+    beam.addColorStop(1, 'rgba(255,240,180,0)');
+    ctx.beginPath();
+    ctx.moveTo(30, -14); ctx.lineTo(260, -78); ctx.lineTo(260, 78); ctx.lineTo(30, 14);
+    ctx.closePath();
+    ctx.fillStyle = beam;
+    ctx.fill();
+    ctx.restore();
+  }
+  if (kart.star > 0) {
+    // Shooting Star aura: pulsing gold ring + orbiting sparkles.
+    ctx.beginPath();
+    ctx.arc(kart.x, kart.y, 52 + Math.sin(time * 10) * 5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,233,90,0.28)';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#ffe95a';
+    ctx.stroke();
+    for (let i = 0; i < 5; i++) {
+      const a = time * 6 + (i / 5) * Math.PI * 2;
+      text(ctx, '✦', kart.x + Math.cos(a) * 56, kart.y + Math.sin(a) * 40, 26, '#ffe95a');
+    }
+  }
+  if (kart.geniefx > 0) {
+    ctx.beginPath();
+    ctx.arc(kart.x, kart.y, 62 - kart.geniefx * 22, 0, Math.PI * 2);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(255,210,63,0.9)';
+    ctx.stroke();
+    text(ctx, '🪔', kart.x, kart.y - 66, 34);
+  }
+  if (kart.ghost > 0) ctx.globalAlpha = 0.45;   // Mirage Veil translucency
   if (kart.carpet > 0) {
     // Magic carpet hovering under the kart, tassels streaming.
     ctx.save();
@@ -487,6 +560,17 @@ export function drawKart(ctx, kart, time) {
       text(ctx, '✦', kart.x + Math.cos(a) * 30, kart.y - 34 + Math.sin(a) * 9, 24, '#ffd23f');
     }
   }
+  if (kart.grit > 0) {
+    // Sandstorm grit cloud trailing the kart.
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.arc(kart.x - Math.cos(kart.angle) * (26 + i * 16) + Math.sin(time * 13 + i) * 9,
+        kart.y - Math.sin(kart.angle) * (26 + i * 16) + Math.cos(time * 11 + i) * 9,
+        13 - i * 2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(217,164,65,0.55)';
+      ctx.fill();
+    }
+  }
   // Name plate
   ctx.font = '800 17px ' + FONT;
   ctx.textAlign = 'center';
@@ -498,6 +582,7 @@ export function drawKart(ctx, kart, time) {
   ctx.fill();
   ctx.fillStyle = '#fff';
   ctx.fillText(label, kart.x, kart.y - 37);
+  ctx.globalAlpha = 1;
 }
 
 export function ordinal(n) {
@@ -670,6 +755,26 @@ export function drawPickups(ctx, race, time) {
     ctx.fillStyle = 'rgba(160,190,255,0.45)';
     ctx.fill();
   }
+  for (const patch of race.sandPatches || []) {
+    // Sandstorm grit patch: a swirling tan disc that crawls whoever crosses.
+    ctx.save();
+    ctx.translate(patch.x, patch.y);
+    ctx.beginPath(); ctx.ellipse(0, 0, patch.r + 10, patch.r - 6, 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(217,164,65,0.62)';
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = 'rgba(150,100,30,0.8)';
+    ctx.stroke();
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 16 + i * 15, patch.spin + i * 2.1, patch.spin + i * 2.1 + 3.6);
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(255,225,160,0.85)';
+      ctx.stroke();
+    }
+    text(ctx, '🏺', 0, 0, 30);
+    ctx.restore();
+  }
   for (const rocket of race.rockets) {
     ctx.save();
     ctx.translate(rocket.x, rocket.y);
@@ -705,11 +810,14 @@ export function drawHud(ctx, race) {
   panel(ctx, 18, 16, 308, 104);
   text(ctx, 'LAP ' + Math.min(player.lap, race.laps) + ' / ' + race.laps, 172, 50, 44, '#ffd23f');
   text(ctx, 'POSITION ' + ordinal(player.place) + ' / 12', 172, 94, 27, '#ffffff');
-  // Race clock + best lap, top-centre.
-  panel(ctx, VIEW.w / 2 - 118, 16, 236, 66);
-  text(ctx, formatTime(race.time), VIEW.w / 2, 42, 34, '#ffffff');
-  text(ctx, player.bestLap ? 'best lap ' + formatTime(player.bestLap) : layoutName,
-    VIEW.w / 2, 68, layoutName.length > 20 ? 14 : 17, '#ffd9a0');
+  // Race clock + full layout name, top-centre (best lap rides along).
+  panel(ctx, VIEW.w / 2 - 170, 16, 340, 80);
+  text(ctx, formatTime(race.time) +
+    (player.bestLap ? '  ·  best ' + formatTime(player.bestLap) : ''),
+    VIEW.w / 2, 40, 30, '#ffffff');
+  text(ctx, (isNight ? '🌙 ' : '☀ ') + layoutName +
+    (isNight ? ' · grip ' + Math.round(surfaceGrip * 100) + '%' : ''),
+    VIEW.w / 2, 72, layoutName.length > 28 ? 17 : 20, '#ffd9a0');
   // Item slot, top-right.
   panel(ctx, VIEW.w - 212, 16, 194, 104);
   if (player.roulette > 0) {
@@ -809,7 +917,8 @@ function drawMinimap(ctx, race, x, y, w, h) {
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = '#22242a';
   ctx.stroke();
-  if (reversed) text(ctx, '◀ REVERSE', x + w / 2, y + 16, 17, '#ffd23f');
+  text(ctx, (reversed ? '◀ REVERSE · ' : '') + (isNight ? '🌙 NIGHT' : '☀ DAY'),
+    x + w / 2, y + 16, 17, '#ffd23f');
   if (race.caravan) {
     for (const camel of camelPositions(race.caravan)) {
       ctx.beginPath();
@@ -844,8 +953,9 @@ export function menuCardRect(i) {
     w: MENU_CARDS.w, h: MENU_CARDS.h,
   };
 }
-export const REVERSE_BUTTON = { x: 70, y: 576, w: 252, h: 62 };
-export const CUP_BUTTON = { x: 340, y: 576, w: 400, h: 62 };
+export const REVERSE_BUTTON = { x: 70, y: 576, w: 190, h: 62 };
+export const NIGHT_BUTTON = { x: 272, y: 576, w: 190, h: 62 };
+export const CUP_BUTTON = { x: 474, y: 576, w: 274, h: 62 };
 
 const miniCache = new Map();
 function miniOutline(circuit) {
@@ -857,16 +967,17 @@ export function drawMenu(ctx, race, time) {
   ctx.fillStyle = 'rgba(43,20,8,0.55)';
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
   outlined(ctx, 'DUNE DASH GP', VIEW.w / 2, 62, 76, '#ffd23f');
-  outlined(ctx, '🐪 Draft the camel caravan for boost — don\'t hit it! · 12 layouts · 12 karts · 8 items',
+  outlined(ctx, '🐪 Draft the camel caravan for boost — don\'t hit it! · 24 layouts · 12 karts · 12 items',
     VIEW.w / 2, 122, 29, '#ffffff');
-  text(ctx, '6 circuits × forward / reverse = 12 layouts — pick one, or run the 6-race cup (directions alternate)',
+  text(ctx, '6 circuits × forward/reverse × day/night = 24 layouts — pick one, or run the 6-race cup (mixed day/night + reverse)',
     VIEW.w / 2, 158, 22, '#ffd9a0');
   CIRCUITS.forEach((circuit, i) => {
+    const pal = paletteFor(circuit, race.menuNight);
     const r = menuCardRect(i);
     roundRect(ctx, r.x, r.y, r.w, r.h, 16);
     const grad = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h);
-    grad.addColorStop(0, circuit.ground[0]);
-    grad.addColorStop(1, circuit.ground[2]);
+    grad.addColorStop(0, pal.ground[0]);
+    grad.addColorStop(1, pal.ground[2]);
     ctx.fillStyle = grad;
     ctx.fill();
     ctx.lineWidth = 3.5;
@@ -880,10 +991,10 @@ export function drawMenu(ctx, race, time) {
     pts.forEach((p, k) => { if (k === 0) ctx.moveTo(sx(p.x), sy(p.y)); else ctx.lineTo(sx(p.x), sy(p.y)); });
     ctx.closePath();
     ctx.lineWidth = 13;
-    ctx.strokeStyle = circuit.edge;
+    ctx.strokeStyle = pal.edge;
     ctx.stroke();
     ctx.lineWidth = 8;
-    ctx.strokeStyle = circuit.roadHi;
+    ctx.strokeStyle = pal.roadHi;
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(sx(pts[0].x), sy(pts[0].y), 6, 0, Math.PI * 2);
@@ -906,11 +1017,15 @@ export function drawMenu(ctx, race, time) {
       ctx.stroke();
       ctx.restore();
     }
-    const dark = circuit.id === 'lantern';
-    text(ctx, (i + 1) + '. ' + circuit.name + (race.menuReverse ? ' Reverse' : ''),
-      r.x + r.w / 2, r.y + r.h - 38, race.menuReverse ? 24 : 27,
+    const dark = pal.dark;
+    const cardName = (i + 1) + '. ' + layoutLabel(i, race.menuReverse, race.menuNight);
+    text(ctx, cardName, r.x + r.w / 2, r.y + r.h - 38,
+      cardName.length > 34 ? 19 : cardName.length > 27 ? 22 : 26,
       dark ? '#ffffff' : '#3a1e08');
-    text(ctx, circuit.tag + ' · ' + (race.menuReverse ? '◀ reverse' : 'forward ▶'),
+    text(ctx, (race.menuNight
+        ? '🌙 ' + pal.note + ' · grip ' + Math.round(pal.grip * 100) + '%'
+        : '☀ ' + circuit.tag) +
+      ' · ' + (race.menuReverse ? '◀ reverse' : 'forward ▶'),
       r.x + r.w / 2, r.y + r.h - 13, 16,
       dark ? '#ffd9a0' : '#6b3410');
   });
@@ -922,9 +1037,20 @@ export function drawMenu(ctx, race, time) {
   ctx.strokeStyle = race.menuReverse ? '#ffd23f' : '#f2a541';
   ctx.stroke();
   text(ctx, '⇄ REVERSE: ' + (race.menuReverse ? 'ON' : 'OFF'),
-    REVERSE_BUTTON.x + REVERSE_BUTTON.w / 2, REVERSE_BUTTON.y + 24, 27, '#ffffff');
-  text(ctx, 'key R · 12 layouts total',
+    REVERSE_BUTTON.x + REVERSE_BUTTON.w / 2, REVERSE_BUTTON.y + 24, 23, '#ffffff');
+  text(ctx, 'key R',
     REVERSE_BUTTON.x + REVERSE_BUTTON.w / 2, REVERSE_BUTTON.y + 48, 16, '#ffd9a0');
+  // Day/night toggle: every card above re-palettes with its night grip.
+  roundRect(ctx, NIGHT_BUTTON.x, NIGHT_BUTTON.y, NIGHT_BUTTON.w, NIGHT_BUTTON.h, 16);
+  ctx.fillStyle = race.menuNight ? '#2e2a5e' : 'rgba(43,20,8,0.9)';
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = race.menuNight ? '#ffd23f' : '#f2a541';
+  ctx.stroke();
+  text(ctx, race.menuNight ? '🌙 NIGHT' : '☀ DAY',
+    NIGHT_BUTTON.x + NIGHT_BUTTON.w / 2, NIGHT_BUTTON.y + 24, 25, '#ffffff');
+  text(ctx, 'key N · 24 layouts total',
+    NIGHT_BUTTON.x + NIGHT_BUTTON.w / 2, NIGHT_BUTTON.y + 48, 16, '#ffd9a0');
   // Cup button (the breadth headline) + difficulty chips.
   const pulse = 1 + Math.sin(time * 4) * 0.02;
   ctx.save();
@@ -934,7 +1060,7 @@ export function drawMenu(ctx, race, time) {
   ctx.fillStyle = '#1d9e8f';
   ctx.fill();
   ctx.lineWidth = 4; ctx.strokeStyle = '#eafff8'; ctx.stroke();
-  text(ctx, '🏆  START 6-RACE CUP', 0, 2, 34, '#ffffff');
+  text(ctx, '🏆 START 6-RACE CUP', 0, 2, 27, '#ffffff');
   ctx.restore();
   const labels = ['CRUISE', 'SPICY', 'SCORCHING'];
   labels.forEach((label, i) => {
@@ -948,7 +1074,7 @@ export function drawMenu(ctx, race, time) {
     ctx.stroke();
     text(ctx, label, bx + 64, 608, 19, '#ffffff');
   });
-  text(ctx, 'WASD / arrows drive · SHIFT drift · E item · hold mouse to steer · keys 1-6 circuit · R reverse · C cup',
+  text(ctx, 'WASD / arrows drive · SHIFT drift · E item · keys 1-6 circuit · R reverse · N day/night · C cup',
     VIEW.w / 2, 682, 21, '#ffd9a0');
 }
 
@@ -1003,7 +1129,8 @@ export function drawResults(ctx, race) {
   });
   outlined(ctx, cup && !finalRace
     ? 'Click / Enter — next cup race: ' +
-      layoutLabel(CUP_LAYOUTS[race.cupIndex + 1].index, CUP_LAYOUTS[race.cupIndex + 1].reverse)
+      layoutLabel(CUP_LAYOUTS[race.cupIndex + 1].index,
+        CUP_LAYOUTS[race.cupIndex + 1].reverse, CUP_LAYOUTS[race.cupIndex + 1].night)
     : cup ? 'Click / Enter — back to track select' : 'Press R or click to race again',
     VIEW.w / 2, 668, 31, '#ffffff');
 }

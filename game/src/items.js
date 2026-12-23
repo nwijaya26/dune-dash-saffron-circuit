@@ -1,5 +1,11 @@
-// items.js — spice-market items: what you can pick up, how the roulette
-// favours racers who are behind (comebacks), and each item's effect.
+// items.js — twelve spice-market items: what you can pick up, how the
+// roulette favours racers who are behind (comebacks), and each effect.
+// The last four are distinct mechanics, not reskins: Mirage Veil ghosts
+// through karts/hazards/camels, Sandstorm Jar drops a slowing grit patch,
+// Genie Lamp swaps places with the kart ahead, Shooting Star is timed
+// invincibility that spins rivals on contact.
+
+import { N } from './track.js';
 
 export const ITEMS = {
   chili:  { name: 'Chili Boost',  icon: '🌶', colour: '#e33f2e', blurb: 'A mouthful of fire: big boost' },
@@ -10,7 +16,12 @@ export const ITEMS = {
   devil:  { name: 'Dust Devil',   icon: '🌪', colour: '#e8a13c', blurb: 'Spins the kart ahead of you' },
   lantern:{ name: 'Lantern Flare',icon: '🏮', colour: '#f2a541', blurb: 'Dazzles the kart ahead: slow!' },
   carpet: { name: 'Magic Carpet', icon: '🧞', colour: '#7a2a6e', blurb: 'Hover over sand, no slowdown' },
+  mirage: { name: 'Mirage Veil',  icon: '🌫', colour: '#9adbe8', blurb: 'Ghost through karts & hazards' },
+  sandstorm:{ name: 'Sandstorm Jar', icon: '🏺', colour: '#d9a441', blurb: 'Drop grit: rivals crawl & wobble' },
+  genie:  { name: 'Genie Lamp',   icon: '🪔', colour: '#ffd23f', blurb: 'Swap places with the kart ahead' },
+  star:   { name: 'Shooting Star',icon: '🌟', colour: '#ffe95a', blurb: 'Invincible — bump rivals into a spin' },
 };
+export const ITEM_COUNT = Object.keys(ITEMS).length;   // 12 items
 
 // Position-weighted draw: leaders mostly get defence, tail-enders get rockets.
 export function rollItem(place, fieldSize, rand = Math.random) {
@@ -24,6 +35,10 @@ export function rollItem(place, fieldSize, rand = Math.random) {
     ['devil', 2 + behind * 14],
     ['lantern', 10 + behind * 10],
     ['carpet', 8 + behind * 12],
+    ['mirage', 9 + behind * 8],
+    ['sandstorm', 14 - behind * 6],
+    ['genie', 1 + behind * 16],
+    ['star', 2 + behind * 14],
   ];
   let total = 0;
   for (const [, w] of table) total += w;
@@ -61,6 +76,8 @@ export function useItem(race, kart) {
     if (ahead && ahead.shield > 0) {
       ahead.shield = 0;
       race.event(ahead, '🫧 Shield blocked the Lantern Flare!');
+    } else if (ahead && ahead.star > 0) {
+      race.event(kart, '🌟 ' + ahead.name + ' shrugs off the Lantern Flare!');
     } else if (ahead) {
       ahead.slow = 2.6;
       ahead.boost = 0;
@@ -77,13 +94,44 @@ export function useItem(race, kart) {
     const ahead = race.kartAheadOf(kart);
     if (ahead) { hitKart(race, ahead, kart, '🌪 Dust Devil!'); }
     else { kart.boost = Math.max(kart.boost, 0.7); race.event(kart, '🌪 Dust Devil fizzles'); }
+  } else if (id === 'mirage') {
+    kart.ghost = 4;
+    kart.boost = Math.max(kart.boost, 0.6);
+    race.event(kart, '🌫 Mirage Veil — ghosting through!');
+  } else if (id === 'sandstorm') {
+    race.sandPatches.push({ x: kart.x - fx * 52, y: kart.y - fy * 52, r: 58, life: 18, owner: kart, spin: Math.random() * 6 });
+    race.event(kart, '🏺 Sandstorm Jar dropped');
+  } else if (id === 'genie') {
+    const ahead = race.kartAheadOf(kart);
+    if (ahead && ahead.shield > 0) {
+      ahead.shield = 0;
+      race.event(ahead, '🫧 Shield blocked the Genie Lamp!');
+    } else if (ahead) {
+      // Swap track position wholesale: place, sample, progress, velocity.
+      for (const key of ['x', 'y', 'angle', 'vx', 'vy', 'sample', 'progress']) {
+        const tmp = kart[key]; kart[key] = ahead[key]; ahead[key] = tmp;
+      }
+      kart.lap = Math.floor(kart.progress / N) + 1;
+      ahead.lap = Math.floor(ahead.progress / N) + 1;
+      kart.geniefx = 1.2; ahead.geniefx = 1.2;
+      kart.boost = Math.max(kart.boost, 0.5);
+      race.event(kart, '🪔 Genie Lamp swaps with ' + ahead.name + '!');
+    } else {
+      kart.boost = Math.max(kart.boost, 0.9);
+      race.event(kart, '🪔 Genie Lamp fizzles into boost');
+    }
+  } else if (id === 'star') {
+    kart.star = 5;
+    kart.boost = Math.max(kart.boost, 0.8);
+    race.event(kart, '🌟 Shooting Star — invincible!');
   }
   return true;
 }
 
-// One clean hit: shield pops, otherwise the kart spins exactly once.
+// One clean hit: ghost/star karts shrug it off, shield pops, else spin once.
 export function hitKart(race, victim, attacker, label) {
   if (victim.finished || victim.spin > 0) return false;
+  if (victim.ghost > 0 || victim.star > 0) return false;
   if (victim.shield > 0) {
     victim.shield = 0;
     race.event(victim, '🫧 Shield saved ' + victim.name + '!');

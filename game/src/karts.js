@@ -1,7 +1,7 @@
 // karts.js — the twelve racers: arcade kart physics (drift, boost, sand,
 // slipstream) and AI drivers who follow a racing line with rubber-banding.
 
-import { CENTRE, N, TRACK_HALF, SHORTCUT, pointAt, nearestSample, shortcutDistance } from './track.js';
+import { CENTRE, N, TRACK_HALF, SHORTCUT, surfaceGrip, pointAt, nearestSample, shortcutDistance } from './track.js';
 import { hitKart } from './items.js';
 import { caravanAiLat } from './caravan.js';
 
@@ -32,7 +32,8 @@ export function makeKart(index, gridSlot) {
     x: p.x, y: p.y, angle: p.angle, vx: 0, vy: 0, speed: 0,
     sample: ((s % N) + N) % N, progress: s - N, lap: 1, place: gridSlot + 1,
     item: null, roulette: 0, boost: 0, shield: 0, magnet: 0,
-    slow: 0, carpet: 0, caravanDraft: false, draftAnnounced: false, camelCooldown: 0,
+    slow: 0, carpet: 0, ghost: 0, star: 0, grit: 0, geniefx: 0,
+    caravanDraft: false, draftAnnounced: false, camelCooldown: 0,
     spin: 0, spinDir: 1, drift: 0, driftDir: 0, driftCharge: 0,
     coins: 0, finished: false, finishTime: 0, bestLap: 0, lapStart: 0,
     aiLat: (index % 3 - 1) * 34, aiWobble: index * 1.7, aiItemTimer: 3 + index,
@@ -60,7 +61,9 @@ export function driveKart(race, kart, input, dt) {
     kart.vx *= Math.pow(0.12, dt); kart.vy *= Math.pow(0.12, dt);
   } else {
     // Steering bites harder at speed; drifting turns sharper and slides.
-    const grip = clamp(Math.abs(forward) / 260, 0, 1);
+    // Night layouts carry less surface grip; grit in the eyes wobbles worse.
+    const grip = clamp(Math.abs(forward) / 260, 0, 1) * surfaceGrip *
+      (kart.grit > 0 ? 0.72 : 1);
     const wantDrift = input.drift && Math.abs(input.steer) > 0.25 && forward > 175;
     if (wantDrift && kart.drift === 0) { kart.driftDir = Math.sign(input.steer); }
     kart.drift = wantDrift ? 1 : 0;
@@ -77,7 +80,8 @@ export function driveKart(race, kart, input, dt) {
       kart.angle += input.steer * 2.75 * dt * grip * (forward < 0 ? -1 : 1);
     }
 
-    let topSpeed = kart.boost > 0 ? 465 : 338;
+    let topSpeed = kart.boost > 0 ? 465 : kart.star > 0 ? 432 : 338;
+    if (kart.grit > 0) topSpeed = Math.min(topSpeed, 235);   // sandstorm grit
     if (kart.slow > 0) topSpeed = Math.min(topSpeed, 175);   // lantern-dazzled
     if (input.throttle) {
       const accel = kart.boost > 0 ? 445 : 305;
@@ -92,7 +96,8 @@ export function driveKart(race, kart, input, dt) {
     if (f2 > topSpeed) { kart.vx -= fx * (f2 - topSpeed); kart.vy -= fy * (f2 - topSpeed); }
     if (f2 < -150) { kart.vx -= fx * (f2 + 150); kart.vy -= fy * (f2 + 150); }
     const latX = kart.vx - fx * f2, latY = kart.vy - fy * f2;
-    const latKeep = Math.pow(kart.drift ? 0.55 : 0.0001, dt);
+    // Less night grip = more sideways slide kept each step.
+    const latKeep = Math.pow(kart.drift ? 0.55 : 0.0001 + (1 - surfaceGrip) * 0.08, dt);
     kart.vx = fx * f2 + latX * latKeep;
     kart.vy = fy * f2 + latY * latKeep;
     const hovering = kart.carpet > 0;    // magic carpet ignores the sand
@@ -112,6 +117,10 @@ export function driveKart(race, kart, input, dt) {
   kart.magnet = Math.max(0, kart.magnet - dt);
   kart.slow = Math.max(0, (kart.slow || 0) - dt);
   kart.carpet = Math.max(0, (kart.carpet || 0) - dt);
+  kart.ghost = Math.max(0, (kart.ghost || 0) - dt);
+  kart.star = Math.max(0, (kart.star || 0) - dt);
+  kart.grit = Math.max(0, (kart.grit || 0) - dt);
+  kart.geniefx = Math.max(0, (kart.geniefx || 0) - dt);
   kart.smoke = Math.max(0, kart.smoke - dt * 2.4);
 
   updateProgress(race, kart, dt);
@@ -162,13 +171,27 @@ export function aiInput(race, kart, dt) {
     const dx = slick.x - kart.x, dy = slick.y - kart.y;
     if (dx * dx + dy * dy < 150 * 150) { tx -= dx * 0.9; ty -= dy * 0.9; }
   }
+  for (const patch of race.sandPatches || []) {
+    const dx = patch.x - kart.x, dy = patch.y - kart.y;
+    if (dx * dx + dy * dy < 170 * 170) { tx -= dx * 0.8; ty -= dy * 0.8; }
+  }
+  // A Shooting Star rival behind you is a spin waiting to happen: veer off.
+  if (kart.star <= 0 && kart.ghost <= 0) {
+    for (const other of race.karts) {
+      if (other === kart || other.star <= 0) continue;
+      const dx = kart.x - other.x, dy = kart.y - other.y;
+      if (dx * dx + dy * dy < 190 * 190) { tx += dx * 0.7; ty += dy * 0.7; }
+    }
+  }
   const want = Math.atan2(ty - kart.y, tx - kart.x);
   const gap = angleGap(want, kart.angle);
   const curveAhead = CENTRE[(kart.sample + 34) % N].curve;
   const player = race.karts[0];
   const rubber = clamp((player.progress - kart.progress) * 0.0016, -0.055, 0.075);
   const pace = (kart.skill + rubber) * race.difficulty.pace;
-  const cornerSpeed = 338 * pace * clamp(1.18 - curveAhead * 1.5, 0.52, 1);
+  // AI brakes earlier on low-grip night layouts instead of sliding off.
+  const cornerSpeed = 338 * pace * Math.pow(surfaceGrip, 0.7) *
+    clamp(1.18 - curveAhead * 1.5, 0.52, 1);
   return {
     throttle: kart.speed < cornerSpeed || Math.abs(gap) < 0.5,
     brake: kart.speed > cornerSpeed + 90 && Math.abs(gap) > 0.35,
@@ -183,9 +206,13 @@ export function collideKarts(race, dt) {
   for (let i = 0; i < ks.length; i++) {
     for (let j = i + 1; j < ks.length; j++) {
       const a = ks[i], b = ks[j];
+      if (a.ghost > 0 || b.ghost > 0) continue;   // Mirage Veil passes through
       const dx = b.x - a.x, dy = b.y - a.y;
       const d2 = dx * dx + dy * dy;
       if (d2 > 52 * 52 || d2 === 0) continue;
+      // Shooting Star contact spins the other kart (shield still pops).
+      if (a.star > 0 && b.star <= 0) hitKart(race, b, a, '🌟 Shooting Star bump!');
+      else if (b.star > 0 && a.star <= 0) hitKart(race, a, b, '🌟 Shooting Star bump!');
       const d = Math.sqrt(d2), push = (52 - d) / 2;
       const nx = dx / d, ny = dy / d;
       a.x -= nx * push; a.y -= ny * push;
@@ -216,13 +243,14 @@ export function collideKarts(race, dt) {
   }
 }
 
-// Rockets home toward the nearest kart ahead of their owner; oil spins once.
+// Rockets home toward the nearest solid kart; oil spins once; sandstorm
+// grit patches crawl + wobble whoever crosses them (ghost/star immune).
 export function stepHazards(race, dt) {
   for (const rocket of race.rockets) {
     rocket.life -= dt;
     let target = null, best = Infinity;
     for (const kart of race.karts) {
-      if (kart === rocket.owner || kart.finished) continue;
+      if (kart === rocket.owner || kart.finished || kart.ghost > 0) continue;
       const dx = kart.x - rocket.x, dy = kart.y - rocket.y;
       const d = dx * dx + dy * dy;
       if (d < best) { best = d; target = kart; }
@@ -253,4 +281,16 @@ export function stepHazards(race, dt) {
     }
   }
   race.slicks = race.slicks.filter((s) => s.life > 0);
+
+  for (const patch of race.sandPatches || []) {
+    patch.life -= dt;
+    patch.spin += dt * 2.2;
+    for (const kart of race.karts) {
+      if (kart.finished || kart.ghost > 0 || kart.star > 0) continue;
+      if (kart === patch.owner && patch.life > 17.5) continue; // grace for dropper
+      const dx = kart.x - patch.x, dy = kart.y - patch.y;
+      if (dx * dx + dy * dy < (patch.r + 12) ** 2) kart.grit = Math.max(kart.grit, 1.4);
+    }
+  }
+  if (race.sandPatches) race.sandPatches = race.sandPatches.filter((p) => p.life > 0);
 }
