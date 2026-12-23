@@ -1,11 +1,17 @@
-// items.js — sixteen spice-market items: what you can pick up, how the
-// roulette favours racers who are behind (comebacks), and each effect.
+// items.js — twenty-four spice-market items: what you can pick up, how
+// the roulette favours racers who are behind (comebacks), and each effect.
 // Distinct mechanics, not reskins: Mirage Veil ghosts through karts/
 // hazards/camels, Sandstorm Jar drops a slowing grit patch, Genie Lamp
 // swaps places with the kart ahead, Shooting Star is timed invincibility
 // that spins rivals on contact, Falcon Dive is a faster tighter homing
 // strike, Scorpion Trap is a wide dropped sting, Oasis Flask washes off
-// slow/grit and shields, Sirocco Sail rides the storm wind itself.
+// slow/grit and shields, Sirocco Sail rides the storm wind itself,
+// Saffron Surge boosts while pulling dates in, Pomegranate Burst is a
+// wide short-lived dropped slick, Rosewater Mist washes off slow/grit
+// and ghosts, Apricot Seeker is a slow loopy homing fruit that will not
+// give up, Turmeric Cloud is a small long grit patch, Mint Tea Tonic
+// shields while pulling dates in, Brass Bell shoves nearby rivals
+// sideways, Fig Leaf Swap trades places with the kart behind.
 
 import { N } from './track.js';
 
@@ -26,8 +32,16 @@ export const ITEMS = {
   scorpion:{ name: 'Scorpion Trap',icon: '🦂', colour: '#a83226', blurb: 'Drop a wide sting behind you' },
   flask:  { name: 'Oasis Flask',  icon: '💧', colour: '#37b6e8', blurb: 'Washes off slow & grit, shields' },
   sail:   { name: 'Sirocco Sail', icon: '⛵', colour: '#f7e8c8', blurb: 'Ride the wind: fast, storm-proof' },
+  saffron:{ name: 'Saffron Surge', icon: '🌼', colour: '#f5a623', blurb: 'Boost that pulls in golden dates' },
+  pomegranate:{ name: 'Pomegranate Burst', icon: '🍎', colour: '#c21847', blurb: 'Drop a wide, juicy slick' },
+  rosewater:{ name: 'Rosewater Mist', icon: '🌹', colour: '#e86a92', blurb: 'Wash off slow & grit, ghost away' },
+  apricot:{ name: 'Apricot Seeker', icon: '🍑', colour: '#f2994a', blurb: 'Slow homing fruit, never gives up' },
+  turmeric:{ name: 'Turmeric Cloud', icon: '💛', colour: '#e3b505', blurb: 'Drop a small cloud of grit' },
+  mint:   { name: 'Mint Tea Tonic', icon: '🍵', colour: '#3fae6a', blurb: 'Shield up, dates drift to you' },
+  bell:   { name: 'Brass Bell',   icon: '🔔', colour: '#c99700', blurb: 'Ring it: nearby rivals shoved aside' },
+  fig:    { name: 'Fig Leaf Swap', icon: '🍃', colour: '#5a8f3e', blurb: 'Swap places with the kart behind' },
 };
-export const ITEM_COUNT = Object.keys(ITEMS).length;   // 16 items
+export const ITEM_COUNT = Object.keys(ITEMS).length;   // 24 items
 
 // Position-weighted draw: leaders mostly get defence, tail-enders get rockets.
 export function rollItem(place, fieldSize, rand = Math.random) {
@@ -49,6 +63,14 @@ export function rollItem(place, fieldSize, rand = Math.random) {
     ['scorpion', 13 - behind * 5],
     ['flask', 11 - behind * 4],
     ['sail', 7 + behind * 13],
+    ['saffron', 14 + behind * 6],
+    ['pomegranate', 12 - behind * 5],
+    ['rosewater', 9 + behind * 7],
+    ['apricot', 2 + behind * 16],
+    ['turmeric', 11 - behind * 4],
+    ['mint', 10 - behind * 3],
+    ['bell', 3 + behind * 12],
+    ['fig', 1 + behind * 14],
   ];
   let total = 0;
   for (const [, w] of table) total += w;
@@ -158,6 +180,91 @@ export function useItem(race, kart) {
     kart.sail = 4;
     kart.boost = Math.max(kart.boost, 0.7);
     race.event(kart, '⛵ Sirocco Sail — ride the wind!');
+  } else if (id === 'saffron') {
+    // Gentler than Chili, but the spice trail pulls golden dates in.
+    kart.boost = Math.max(kart.boost, 1.0);
+    kart.magnet = Math.max(kart.magnet, 4);
+    race.event(kart, '🌼 Saffron Surge!');
+  } else if (id === 'pomegranate') {
+    // Wider than oil or the scorpion, but the juice dries fast.
+    race.slicks.push({
+      x: kart.x - fx * 52, y: kart.y - fy * 52, r: 48, life: 16, owner: kart,
+      kind: 'pomegranate', label: '🍎 Pomegranate Burst!',
+    });
+    race.event(kart, '🍎 Pomegranate Burst dropped');
+  } else if (id === 'rosewater') {
+    kart.slow = 0;
+    kart.grit = 0;
+    kart.ghost = Math.max(kart.ghost, 2.2);
+    kart.boost = Math.max(kart.boost, 0.5);
+    race.event(kart, '🌹 Rosewater Mist — clean and ghosting!');
+  } else if (id === 'apricot') {
+    // Slower than the Scarab, but turns far tighter and hunts far longer.
+    race.rockets.push({
+      x: kart.x + fx * 40, y: kart.y + fy * 40,
+      vx: fx * 470, vy: fy * 470, angle: kart.angle, owner: kart, life: 5.6,
+      kind: 'apricot', speed: 470, turn: 6.8, label: '🍑 Apricot Seeker hit!',
+    });
+    race.event(kart, '🍑 Apricot Seeker away!');
+  } else if (id === 'turmeric') {
+    // Smaller than the Sandstorm Jar, but the yellow grit hangs around.
+    race.sandPatches.push({
+      x: kart.x - fx * 50, y: kart.y - fy * 50, r: 44, life: 19, owner: kart,
+      kind: 'turmeric', spin: Math.random() * 6,
+    });
+    race.event(kart, '💛 Turmeric Cloud dropped');
+  } else if (id === 'mint') {
+    kart.shield = Math.max(kart.shield, 6);
+    kart.magnet = Math.max(kart.magnet, 5);
+    race.event(kart, '🍵 Mint Tea Tonic — shield and dates!');
+  } else if (id === 'bell') {
+    // A market bell rung hard: every solid rival close by is shoved
+    // away from the ringer; a shield pops instead of taking the shove.
+    let shoved = 0;
+    for (const other of race.karts) {
+      if (other === kart || other.finished || other.ghost > 0 || other.star > 0) continue;
+      const dx = other.x - kart.x, dy = other.y - kart.y;
+      const d = Math.hypot(dx, dy);
+      if (d === 0 || d > 185) continue;
+      if (other.shield > 0) {
+        other.shield = 0;
+        race.event(other, '🫧 Shield blocked the Brass Bell!');
+        continue;
+      }
+      const push = 330 * (1 - d / 240);
+      other.vx += (dx / d) * push;
+      other.vy += (dy / d) * push;
+      shoved++;
+    }
+    kart.boost = Math.max(kart.boost, 0.4);
+    race.event(kart, shoved
+      ? '🔔 Brass Bell shoves ' + shoved + ' rival' + (shoved > 1 ? 's' : '') + ' aside!'
+      : '🔔 Brass Bell rings — nobody close');
+  } else if (id === 'fig') {
+    // The Genie Lamp in reverse: trade places with the nearest kart
+    // behind — an escape hatch when the pack is on your tail.
+    let behindKart = null, bestGap = Infinity;
+    for (const other of race.karts) {
+      if (other === kart || other.finished || other.ghost > 0) continue;
+      const gap = kart.progress - other.progress;
+      if (gap > 0 && gap < bestGap) { bestGap = gap; behindKart = other; }
+    }
+    if (behindKart && behindKart.shield > 0) {
+      behindKart.shield = 0;
+      race.event(behindKart, '🫧 Shield blocked the Fig Leaf Swap!');
+    } else if (behindKart) {
+      for (const key of ['x', 'y', 'angle', 'vx', 'vy', 'sample', 'progress']) {
+        const tmp = kart[key]; kart[key] = behindKart[key]; behindKart[key] = tmp;
+      }
+      kart.lap = Math.floor(kart.progress / N) + 1;
+      behindKart.lap = Math.floor(behindKart.progress / N) + 1;
+      kart.geniefx = 1.2; behindKart.geniefx = 1.2;
+      kart.boost = Math.max(kart.boost, 0.5);
+      race.event(kart, '🍃 Fig Leaf Swap trades with ' + behindKart.name + '!');
+    } else {
+      kart.boost = Math.max(kart.boost, 0.9);
+      race.event(kart, '🍃 Fig Leaf Swap fizzles into boost');
+    }
   }
   return true;
 }

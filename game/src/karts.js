@@ -289,8 +289,9 @@ export function stepHazards(race, dt) {
 
   for (const slick of race.slicks) {
     slick.life -= dt;
+    slick.age = (slick.age || 0) + dt;
     for (const kart of race.karts) {
-      if (kart === slick.owner && slick.life > 20.5) continue; // grace for dropper
+      if (kart === slick.owner && slick.age < 0.6) continue; // grace for dropper
       const dx = kart.x - slick.x, dy = kart.y - slick.y;
       if (dx * dx + dy * dy < (slick.r + 14) ** 2 && kart.speed > 88) {
         if (hitKart(race, kart, slick.owner, slick.label || '🛢 Oil slick!')) slick.life = Math.min(slick.life, 0.4);
@@ -301,10 +302,11 @@ export function stepHazards(race, dt) {
 
   for (const patch of race.sandPatches || []) {
     patch.life -= dt;
+    patch.age = (patch.age || 0) + dt;
     patch.spin += dt * 2.2;
     for (const kart of race.karts) {
       if (kart.finished || kart.ghost > 0 || kart.star > 0) continue;
-      if (kart === patch.owner && patch.life > 17.5) continue; // grace for dropper
+      if (kart === patch.owner && patch.age < 0.6) continue; // grace for dropper
       const dx = kart.x - patch.x, dy = kart.y - patch.y;
       if (dx * dx + dy * dy < (patch.r + 12) ** 2) kart.grit = Math.max(kart.grit, 1.4);
     }

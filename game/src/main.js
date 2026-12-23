@@ -477,18 +477,21 @@ function stageShot(kind) {
     for (const box of race.boxes) if (box.s === 250) box.active = false;
     place(player, 208, 34, 438, 2);          // in the wake, behind the tail
     player.boost = 0.9; player.caravanDraft = true;
-    player.item = 'falcon'; player.coins = 6; player.bestLap = 16.9;
+    player.item = 'bell'; player.coins = 6; player.bestLap = 16.9;
     const spots = [[198, -40], [190, 8], [182, -62], [174, 30], [164, -24], [154, 48], [144, -48],
       [136, 20], [126, -36], [116, 44], [106, -16]];   // all 11 rivals in the pack
     race.karts.slice(1).forEach((kart, i) => place(kart, spots[i][0], spots[i][1], 338, 2));
-    race.karts[1].item = 'falcon';   // new item in the pack
+    race.karts[1].item = 'apricot';   // new item in the pack
     race.karts[3].carpet = 2.5;
     race.karts[5].star = 4;      // Shooting Star aura in the pack
     race.karts[7].sail = 3;      // Sirocco Sail canvas billowing
     race.karts[8].ghost = 3;     // Mirage Veil rival, translucent
     const trap = pointAt(150, -52);
-    race.slicks.push({ x: trap.x, y: trap.y, r: 40, life: 24,
-      owner: race.karts[2], kind: 'scorpion', label: '🦂 Scorpion sting!' });
+    race.slicks.push({ x: trap.x, y: trap.y, r: 48, life: 16,
+      owner: race.karts[2], kind: 'pomegranate', label: '🍎 Pomegranate Burst!' });
+    const cloud = pointAt(132, 58);
+    race.sandPatches.push({ x: cloud.x, y: cloud.y, r: 44, life: 19,
+      owner: race.karts[4], kind: 'turmeric', spin: 1.2 });
     race.feed = ['🐪 CARAVAN DRAFT — hold the lane!'];
   } else if (kind === 'cup') {
     race.state = 'results';

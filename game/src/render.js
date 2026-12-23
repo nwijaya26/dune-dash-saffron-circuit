@@ -825,34 +825,40 @@ export function drawPickups(ctx, race, time) {
   }
   for (const slick of race.slicks) {
     const scorpion = slick.kind === 'scorpion';
+    const pomegranate = slick.kind === 'pomegranate';
     ctx.beginPath();
     ctx.ellipse(slick.x, slick.y, slick.r + 8, slick.r - 3, 0.4, 0, Math.PI * 2);
-    ctx.fillStyle = scorpion ? 'rgba(120,40,26,0.85)' : 'rgba(28,30,38,0.88)';
+    ctx.fillStyle = pomegranate ? 'rgba(160,18,60,0.82)'
+      : scorpion ? 'rgba(120,40,26,0.85)' : 'rgba(28,30,38,0.88)';
     ctx.fill();
     ctx.beginPath();
     ctx.ellipse(slick.x - 9, slick.y - 7, 13, 6, 0.4, 0, Math.PI * 2);
-    ctx.fillStyle = scorpion ? 'rgba(255,190,130,0.5)' : 'rgba(160,190,255,0.45)';
+    ctx.fillStyle = pomegranate ? 'rgba(255,150,180,0.55)'
+      : scorpion ? 'rgba(255,190,130,0.5)' : 'rgba(160,190,255,0.45)';
     ctx.fill();
     if (scorpion) text(ctx, '🦂', slick.x, slick.y, 40);
+    if (pomegranate) text(ctx, '🍎', slick.x, slick.y, 42);
   }
   for (const patch of race.sandPatches || []) {
-    // Sandstorm grit patch: a swirling tan disc that crawls whoever crosses.
+    // Grit patch: a swirling disc that crawls whoever crosses — tan for
+    // the Sandstorm Jar, bright yellow for the Turmeric Cloud.
+    const turmeric = patch.kind === 'turmeric';
     ctx.save();
     ctx.translate(patch.x, patch.y);
     ctx.beginPath(); ctx.ellipse(0, 0, patch.r + 10, patch.r - 6, 0.3, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(217,164,65,0.62)';
+    ctx.fillStyle = turmeric ? 'rgba(227,181,5,0.6)' : 'rgba(217,164,65,0.62)';
     ctx.fill();
     ctx.lineWidth = 3.5;
-    ctx.strokeStyle = 'rgba(150,100,30,0.8)';
+    ctx.strokeStyle = turmeric ? 'rgba(160,120,0,0.85)' : 'rgba(150,100,30,0.8)';
     ctx.stroke();
     for (let i = 0; i < 3; i++) {
       ctx.beginPath();
       ctx.arc(0, 0, 16 + i * 15, patch.spin + i * 2.1, patch.spin + i * 2.1 + 3.6);
       ctx.lineWidth = 6;
-      ctx.strokeStyle = 'rgba(255,225,160,0.85)';
+      ctx.strokeStyle = turmeric ? 'rgba(255,240,170,0.9)' : 'rgba(255,225,160,0.85)';
       ctx.stroke();
     }
-    text(ctx, '🏺', 0, 0, 30);
+    text(ctx, turmeric ? '💛' : '🏺', 0, 0, 30);
     ctx.restore();
   }
   for (const rocket of race.rockets) {
@@ -877,6 +883,18 @@ export function drawPickups(ctx, race, time) {
       ctx.beginPath();
       ctx.moveTo(32, -3); ctx.lineTo(43, 2); ctx.lineTo(32, 6);
       ctx.closePath(); ctx.fillStyle = '#e8a13c'; ctx.fill();
+      ctx.restore();
+      continue;
+    }
+    if (rocket.kind === 'apricot') {
+      // Apricot Seeker: a round orange fruit with a leaf, looping in.
+      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2);
+      ctx.fillStyle = '#f2994a'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#8a4a10'; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(6, -16, 11, 5, -0.6, 0, Math.PI * 2);
+      ctx.fillStyle = '#43b02a'; ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-5, -5, 5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,240,210,0.85)'; ctx.fill();
       ctx.restore();
       continue;
     }
@@ -1077,7 +1095,7 @@ export function drawMenu(ctx, race, time) {
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
   outlined(ctx, 'DUNE DASH GP', VIEW.w / 2, 54, 72, '#ffd23f');
   outlined(ctx, '🐪 Draft the camel caravan for boost — don\'t hit it! · ' + LAYOUT_COUNT +
-    ' layouts · 4 cups · 12 karts · 16 items',
+    ' layouts · 4 cups · 12 karts · 24 items',
     VIEW.w / 2, 112, 28, '#ffffff');
   text(ctx, '6 circuits × fwd/reverse × day/night × clear/storm = ' + LAYOUT_COUNT +
     ' layouts — storm cuts grip, pushes crosswind',
@@ -1209,8 +1227,8 @@ export function drawMenu(ctx, race, time) {
   });
   text(ctx, 'WASD / arrows drive · SHIFT drift · E item · 1-6 circuit · R reverse · N day/night · T storm · Q cup · C start cup',
     VIEW.w / 2, 662, 20, '#ffd9a0');
-  text(ctx, '16 items in the roulette — Falcon Dive, Scorpion Trap, Oasis Flask & Sirocco Sail are new',
-    VIEW.w / 2, 690, 18, '#ffffff');
+  text(ctx, '24 items in the roulette — new: Saffron Surge, Pomegranate Burst, Rosewater Mist, Apricot Seeker, Turmeric Cloud, Mint Tea Tonic, Brass Bell, Fig Leaf Swap',
+    VIEW.w / 2, 690, 15, '#ffffff');
 }
 
 export function drawCountdown(ctx, race) {
